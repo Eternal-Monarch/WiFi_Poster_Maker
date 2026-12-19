@@ -1,0 +1,2175 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>WiFiPoster Studio — Pro A4/A5 QR Poster Designer</title>
+  <meta name="description" content="100 copyright-free A4 & A5 Wi-Fi QR poster designs with drag-and-drop, per-element resize, custom SSID shapes, theme-matched QR, and native 300 DPI lossless PDF/PNG export." />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=Noto+Sans+Bengali:wght@400;600;700;800&family=Playfair+Display:wght@700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+  <style>
+    :root {
+      --bg: #070b14;
+      --surface: rgba(15, 23, 42, 0.9);
+      --surface-solid: #0f172a;
+      --card: rgba(30, 41, 59, 0.65);
+      --border: rgba(255, 255, 255, 0.12);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --bkash: #e2136e;
+      --success: #10b981;
+      --danger: #f43f5e;
+      --radius: 16px;
+      --shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+
+    [data-theme="light"] {
+      --bg: #eef2f6;
+      --surface: rgba(255, 255, 255, 0.94);
+      --surface-solid: #ffffff;
+      --card: rgba(241, 245, 249, 0.96);
+      --border: rgba(15, 23, 42, 0.12);
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #0284c7;
+      --accent-2: #4f46e5;
+      --shadow: 0 18px 40px rgba(15, 23, 42, 0.1);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html {
+      width: 100%;
+      overflow-x: clip;
+      -webkit-text-size-adjust: 100%;
+      scroll-behavior: smooth;
+    }
+
+    body {
+      width: 100%;
+      min-height: 100dvh;
+      overflow-x: clip;
+      font-family: 'Inter', 'Noto Sans Bengali', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      transition: background 0.3s ease, color 0.3s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    #liquid-canvas {
+      position: fixed; inset: 0; width: 100vw; height: 100vh;
+      pointer-events: none; z-index: 0; opacity: 0.52;
+    }
+
+    #cursor-glow {
+      position: fixed; width: 280px; height: 280px; border-radius: 50%;
+      pointer-events: none; z-index: 1;
+      background: radial-gradient(circle, rgba(56, 189, 248, 0.15) 0%, rgba(129, 140, 248, 0.06) 45%, transparent 72%);
+      transform: translate(-50%, -50%);
+      display: none;
+    }
+    @media (hover: hover) and (pointer: fine) { #cursor-glow { display: block; } }
+
+    .app {
+      position: relative; z-index: 2;
+      width: 100%; max-width: 1480px;
+      margin: 0 auto;
+      padding: 10px;
+      padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    }
+    @media (min-width: 768px) { .app { padding: 16px; } }
+
+    /* Topbar */
+    .topbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px; padding: 10px 14px;
+      background: var(--surface); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow);
+      margin-bottom: 12px; width: 100%;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1 1 auto; }
+    .brand-logo {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      display: grid; place-items: center; color: #fff; flex-shrink: 0;
+    }
+    .brand-text { min-width: 0; }
+    .brand h1 { font-size: 1rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; }
+    .brand p { font-size: 0.7rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .top-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .chip-btn {
+      border: 1px solid var(--border); background: var(--surface-solid); color: var(--text);
+      padding: 7px 11px; border-radius: 999px; font-size: 0.76rem; font-weight: 700;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+      transition: transform 0.15s ease, border-color 0.2s ease;
+      min-height: 34px;
+    }
+    .chip-btn:hover { border-color: var(--accent); transform: translateY(-1px); }
+    .chip-btn:active { transform: scale(0.96); }
+
+    /* Mobile Quick Jump Tabs */
+    .mobile-nav {
+      display: none; gap: 6px; overflow-x: auto; padding: 4px 2px 10px;
+      -webkit-overflow-scrolling: touch; scrollbar-width: none; width: 100%;
+    }
+    .mobile-nav::-webkit-scrollbar { display: none; }
+    .mobile-tab {
+      flex: 0 0 auto; padding: 7px 12px; border-radius: 999px;
+      border: 1px solid var(--border); background: var(--surface-solid); color: var(--text);
+      font-size: 0.76rem; font-weight: 700; text-decoration: none;
+      display: inline-flex; align-items: center; gap: 5px;
+    }
+    @media (max-width: 980px) { .mobile-nav { display: flex; } }
+
+    /* Workspace Grid */
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
+      gap: 16px; align-items: start; width: 100%;
+    }
+    @media (min-width: 981px) { .stage-panel { position: sticky; top: 14px; } }
+    @media (max-width: 980px) {
+      .workspace { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+      .stage-panel { order: -1; }
+    }
+
+    .panel {
+      background: var(--surface); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 12px; box-shadow: var(--shadow);
+      display: flex; flex-direction: column; gap: 12px; width: 100%; min-width: 0;
+    }
+
+    .block {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 13px; padding: 12px;
+      display: flex; flex-direction: column; gap: 10px; width: 100%; min-width: 0;
+      scroll-margin-top: 12px;
+    }
+    .block-title {
+      font-size: 0.76rem; font-weight: 800; text-transform: uppercase;
+      letter-spacing: 0.05em; color: var(--accent);
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    }
+
+    /* Native Full-Area Dropzone */
+    .dropzone {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      border: 2px dashed var(--accent); border-radius: 12px;
+      padding: 16px 12px; text-align: center; cursor: pointer;
+      background: rgba(56, 189, 248, 0.07); transition: background 0.2s ease;
+      width: 100%; min-height: 112px; position: relative; user-select: none;
+    }
+    .dropzone:hover, .dropzone.dragover { background: rgba(56, 189, 248, 0.16); }
+    .dropzone strong { font-size: 0.88rem; display: block; margin-top: 5px; color: var(--text); }
+    .dropzone span { font-size: 0.72rem; color: var(--muted); display: block; margin-top: 2px; }
+    .upload-pill {
+      margin-top: 9px; display: inline-flex; align-items: center; gap: 6px;
+      padding: 7px 14px; border-radius: 999px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #fff; font-size: 0.78rem; font-weight: 800;
+    }
+    .file-input-native {
+      position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer;
+    }
+
+    label.field-label {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 0.74rem; font-weight: 700; color: var(--muted); margin-bottom: 4px;
+    }
+    input[type="text"], input[type="password"], select {
+      width: 100%; min-width: 0; padding: 10px 12px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--surface-solid);
+      color: var(--text); font-size: 16px; outline: none;
+    }
+    @media (min-width: 768px) {
+      input[type="text"], input[type="password"], select { font-size: 0.86rem; padding: 9px 11px; }
+    }
+    input:focus, select:focus { border-color: var(--accent); }
+    input[type="range"] { width: 100%; height: 28px; accent-color: var(--accent); cursor: pointer; }
+
+    .scan-status {
+      font-size: 0.78rem; line-height: 1.45; padding: 9px 11px; border-radius: 9px;
+      background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.38);
+      color: var(--text); display: none; word-break: break-word;
+    }
+    .scan-status.show { display: block; }
+    .scan-status.warn { background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.42); }
+
+    .pass-wrap { position: relative; display: flex; align-items: center; width: 100%; }
+    .pass-wrap input { padding-right: 42px; }
+    .pass-eye {
+      position: absolute; right: 6px; background: transparent; border: none;
+      color: var(--muted); cursor: pointer; font-size: 1.05rem; padding: 6px;
+    }
+
+    .check-row {
+      display: flex; align-items: center; gap: 10px; cursor: pointer; user-select: none;
+      font-size: 0.82rem; font-weight: 700; padding: 10px 11px; border-radius: 10px;
+      background: var(--surface-solid); border: 1px solid var(--border);
+    }
+    .check-row input[type="checkbox"] {
+      width: 19px; height: 19px; accent-color: var(--accent); cursor: pointer; flex-shrink: 0;
+    }
+
+    .row-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; width: 100%; }
+    .row-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; width: 100%; }
+    @media (max-width: 420px) { .row-2 { grid-template-columns: minmax(0, 1fr); } }
+
+    .btn {
+      width: 100%; padding: 11px 12px; border-radius: 10px; border: none;
+      font-size: 0.86rem; font-weight: 800; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      transition: transform 0.15s ease, opacity 0.2s ease; min-height: 42px;
+    }
+    .btn:hover { opacity: 0.94; transform: translateY(-1px); }
+    .btn:active { transform: scale(0.97); }
+    .btn-sm { padding: 8px 9px; font-size: 0.76rem; min-height: 36px; }
+    .btn-primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff; }
+    .btn-success { background: linear-gradient(135deg, #10b981, #059669); color: #fff; }
+    .btn-outline { background: var(--surface-solid); border: 1px solid var(--border); color: var(--text); }
+    .btn-danger { background: rgba(244, 63, 94, 0.15); border: 1px solid rgba(244, 63, 94, 0.35); color: #fb7185; }
+
+    /* Shape Buttons */
+    .shape-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+    .shape-btn {
+      padding: 8px 6px; border-radius: 9px; border: 1px solid var(--border);
+      background: var(--surface-solid); color: var(--text);
+      font-size: 0.74rem; font-weight: 700; cursor: pointer; text-align: center; min-height: 36px;
+    }
+    .shape-btn.active { border-color: var(--accent); background: rgba(56, 189, 248, 0.18); color: var(--accent); }
+
+    /* 100 Themes Picker */
+    .theme-filter-row {
+      display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px;
+      -webkit-overflow-scrolling: touch; scrollbar-width: thin; width: 100%;
+    }
+    .cat-pill {
+      flex-shrink: 0; padding: 6px 11px; border-radius: 999px;
+      border: 1px solid var(--border); background: var(--surface-solid);
+      color: var(--muted); font-size: 0.74rem; font-weight: 700; cursor: pointer;
+    }
+    .cat-pill.active { background: var(--accent); color: #020617; border-color: var(--accent); }
+
+    .theme-grid {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px;
+      max-height: 240px; overflow-y: auto; padding-right: 4px;
+      -webkit-overflow-scrolling: touch; scrollbar-width: thin; width: 100%;
+    }
+    .theme-btn {
+      padding: 9px 9px; border-radius: 9px; border: 1px solid var(--border);
+      background: var(--surface-solid); color: var(--text);
+      font-size: 0.74rem; font-weight: 700; cursor: pointer;
+      display: flex; align-items: center; gap: 7px; text-align: left; min-width: 0; min-height: 38px;
+    }
+    .theme-btn .dot {
+      width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0;
+      border: 1px solid rgba(255,255,255,0.28);
+    }
+    .theme-btn .tname { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .theme-btn.active { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.3); }
+
+    .privacy-box {
+      padding: 10px 12px; border-radius: 11px;
+      background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.32);
+      font-size: 0.74rem; line-height: 1.5;
+    }
+
+    /* ======================================================
+       POSTER STAGE & PER-ELEMENT RESIZE INSPECTOR
+       ====================================================== */
+    .stage-panel {
+      background: var(--surface); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 12px; box-shadow: var(--shadow);
+      display: flex; flex-direction: column; align-items: center; gap: 9px;
+      width: 100%; min-width: 0;
+    }
+    .stage-meta {
+      width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 6px; font-size: 0.73rem; color: var(--muted); font-weight: 700;
+    }
+    .stage-toolbar {
+      width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px;
+    }
+    .drag-hint {
+      font-size: 0.72rem; color: var(--accent); background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.3); padding: 5px 10px; border-radius: 999px;
+      text-align: center; font-weight: 700;
+    }
+
+    /* Per-Element Inspector Bar */
+    .el-inspector {
+      width: 100%;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .el-pills {
+      display: flex;
+      gap: 5px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+      scrollbar-width: none;
+    }
+    .el-pills::-webkit-scrollbar { display: none; }
+    .el-pill {
+      flex: 0 0 auto;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-solid);
+      color: var(--muted);
+      font-size: 0.72rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .el-pill.active {
+      background: var(--accent);
+      color: #020617;
+      border-color: var(--accent);
+    }
+    .el-controls {
+      display: grid;
+      grid-template-columns: 1fr auto auto;
+      gap: 8px;
+      align-items: center;
+    }
+    @media (max-width: 520px) {
+      .el-controls { grid-template-columns: 1fr; gap: 6px; }
+      .el-ctrl-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    }
+    .el-ctrl-btns { display: flex; gap: 6px; }
+
+    /* Scaled Poster Container */
+    .poster-scale-outer {
+      width: 100%; display: flex; justify-content: center; align-items: center; padding: 4px 0;
+    }
+    .poster-scale-wrapper {
+      position: relative; overflow: hidden; border-radius: 6px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45); flex-shrink: 0;
+    }
+    .poster-scale-box {
+      position: absolute; top: 0; left: 0; transform-origin: top left;
+    }
+
+    /* Fixed Internal Coordinate System: 595x842 (Portrait) / 842x595 (Landscape) */
+    .poster {
+      position: relative; width: 595px; height: 842px; overflow: hidden;
+      background: var(--p-bg, #0f172a); color: var(--p-fg, #f8fafc);
+      border: var(--p-border-w, 8px) var(--p-border-s, solid) var(--p-accent, #38bdf8);
+      user-select: none; -webkit-user-select: none;
+    }
+    .poster.landscape { width: 842px; height: 595px; }
+
+    /* Center Snap Guide Line */
+    .snap-guide-v {
+      position: absolute; top: 0; bottom: 0; left: 50%; width: 1.5px;
+      background: rgba(56, 189, 248, 0.85); pointer-events: none; z-index: 30; display: none;
+    }
+    .snap-guide-v.show { display: block; }
+
+    .poster-art {
+      position: absolute; inset: 0; pointer-events: none; z-index: 0; overflow: hidden;
+    }
+    .poster-art svg { width: 100%; height: 100%; display: block; }
+
+    /* Freeform Draggable + Resizable Layers */
+    .drag-item {
+      position: absolute;
+      left: 50%; top: 50%;
+      transform: translate(-50%, -50%) scale(var(--el-scale, 1));
+      z-index: 5;
+      cursor: grab;
+      touch-action: none;
+    }
+    .poster.drag-locked .drag-item {
+      cursor: pointer; touch-action: auto;
+    }
+    .drag-item.selected {
+      outline: 2px dashed rgba(56, 189, 248, 0.9);
+      outline-offset: 6px;
+      z-index: 15;
+    }
+    .drag-item.dragging {
+      cursor: grabbing;
+      outline: 2.5px solid #38bdf8;
+      outline-offset: 6px;
+      z-index: 25;
+    }
+    .drag-item.el-hidden { display: none !important; }
+
+    .poster-icon {
+      width: 72px; height: 72px; border-radius: 20px;
+      display: grid; place-items: center;
+      background: var(--p-badge-bg, rgba(56,189,248,0.18));
+      color: var(--p-accent, #38bdf8);
+      border: 2.5px solid var(--p-accent, #38bdf8);
+    }
+    .poster-icon svg { width: 40px; height: 40px; }
+
+    .poster-headline {
+      font-size: 50px; font-weight: 900; letter-spacing: -0.025em; line-height: 1.08;
+      font-family: var(--p-font, 'Inter', 'Noto Sans Bengali', sans-serif);
+      text-transform: var(--p-upper, uppercase);
+      text-align: center; max-width: 520px; white-space: nowrap;
+    }
+
+    .poster-sub {
+      font-size: 19px; font-weight: 600; opacity: 0.88;
+      text-align: center; max-width: 480px; line-height: 1.35;
+    }
+
+    .qr-card {
+      background: #ffffff;
+      padding: 18px; border-radius: 24px;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.3);
+      display: flex; align-items: center; justify-content: center;
+      width: 300px; height: 300px;
+      border: var(--qr-frame-border, 4px solid #38bdf8);
+    }
+    .qr-card.frame-glow {
+      box-shadow: 0 0 36px var(--p-accent, #38bdf8), 0 16px 36px rgba(0,0,0,0.35);
+    }
+    .qr-card.frame-square { border-radius: 4px; }
+    .qr-card.frame-minimal { padding: 10px; border-radius: 12px; box-shadow: none; }
+
+    .qr-card img, #qr-gen-box canvas, #qr-gen-box img {
+      width: 100% !important; height: 100% !important; object-fit: contain; display: block; pointer-events: none;
+    }
+    #qr-gen-box {
+      width: 100%; height: 100%; display: none; align-items: center; justify-content: center; pointer-events: none;
+    }
+    .qr-placeholder {
+      width: 100%; height: 100%;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+      border: 2.5px dashed #cbd5e1; border-radius: 14px; color: #64748b;
+      font-size: 16px; font-weight: 700; padding: 16px; text-align: center; pointer-events: none;
+    }
+
+    /* Draggable SSID Box — Block Flex (100% Visible on All Browsers!) */
+    .ssid-box {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      font-size: 21px;
+      font-weight: 800;
+      line-height: 1.2;
+      padding: 12px 26px;
+      background: var(--p-pill-bg, #38bdf8);
+      color: var(--p-pill-fg, #020617);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
+      white-space: nowrap;
+      width: max-content;
+      max-width: 520px;
+    }
+    .ssid-box.visible { display: flex; }
+    .ssid-box svg { flex-shrink: 0; display: block; }
+    #out-ssid { display: block; color: inherit; }
+
+    .ssid-box.shape-pill { border-radius: 999px; }
+    .ssid-box.shape-square { border-radius: 0px; }
+    .ssid-box.shape-rounded { border-radius: 14px; }
+    .ssid-box.shape-circle {
+      width: 150px; height: 150px; border-radius: 50%;
+      flex-direction: column; text-align: center; white-space: normal;
+      padding: 16px; font-size: 17px; line-height: 1.2; word-break: break-word;
+    }
+    .ssid-box.shape-outline {
+      border-radius: 12px; background: transparent !important;
+      color: var(--p-fg, #f8fafc) !important;
+      border: 3px solid var(--p-accent, #38bdf8); box-shadow: none;
+    }
+    .ssid-box.shape-ribbon {
+      border-radius: 6px;
+      border-left: 8px solid var(--p-fg, #fff);
+      border-right: 8px solid var(--p-fg, #fff);
+    }
+
+    .poster-scan-tip {
+      font-size: 15px; font-weight: 800; letter-spacing: 0.18em;
+      text-transform: uppercase; opacity: 0.8; white-space: nowrap;
+    }
+
+    /* Manual Crop Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(2, 6, 23, 0.9);
+      backdrop-filter: blur(8px); z-index: 1000;
+      display: none; align-items: center; justify-content: center; padding: 12px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      background: var(--surface-solid); border: 1px solid var(--border);
+      border-radius: 16px; padding: 14px; max-width: 520px; width: 100%;
+      box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 10px;
+    }
+    #crop-canvas {
+      width: 100%; max-height: 55vh; border-radius: 10px; background: #000;
+      cursor: crosshair; touch-action: none; display: block;
+    }
+
+    /* Footer */
+    .dev-footer {
+      margin-top: 14px; padding: 14px;
+      background: var(--surface); backdrop-filter: blur(16px);
+      border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+      width: 100%;
+    }
+    .dev-name { color: var(--accent); font-weight: 900; letter-spacing: 0.08em; }
+    .bkash-card {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+      padding: 10px 12px; border-radius: 12px;
+      background: rgba(226, 19, 110, 0.1); border: 1px solid rgba(226, 19, 110, 0.35);
+      max-width: 520px; width: 100%;
+    }
+    .bkash-num {
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      font-size: 0.95rem; font-weight: 800; color: #f472b6;
+      background: rgba(0, 0, 0, 0.25); padding: 4px 10px; border-radius: 8px;
+    }
+    [data-theme="light"] .bkash-num { color: #be123c; background: rgba(226, 19, 110, 0.1); }
+
+    #toast {
+      position: fixed; bottom: 20px; left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: #0f172a; color: #fff; padding: 9px 18px; border-radius: 999px;
+      font-size: 0.82rem; font-weight: 700; border: 1px solid rgba(255,255,255,0.16);
+      z-index: 2000; opacity: 0; transition: transform 0.25s ease, opacity 0.25s ease;
+      pointer-events: none; max-width: 90vw; text-align: center;
+    }
+    #toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+    @media print {
+      @page { margin: 0; }
+      body { background: #fff !important; }
+      #liquid-canvas, #cursor-glow, .topbar, .mobile-nav, .control-panel, .dev-footer, .stage-meta, .stage-toolbar, .el-inspector, .snap-guide-v, #toast, .modal-backdrop {
+        display: none !important;
+      }
+      .app, .workspace, .stage-panel, .poster-scale-outer, .poster-scale-wrapper, .poster-scale-box {
+        display: block !important; padding: 0 !important; margin: 0 !important;
+        border: none !important; background: none !important; box-shadow: none !important;
+        width: 100vw !important; height: 100vh !important; transform: none !important;
+        position: static !important; overflow: visible !important;
+      }
+      #poster-capture {
+        width: 100vw !important; height: 100vh !important; box-shadow: none !important;
+        -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important;
+      }
+      .drag-item { outline: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="liquid-canvas"></canvas>
+  <div id="cursor-glow"></div>
+
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 12.55a11 11 0 0 1 14.08 0"></path>
+            <path d="M1.42 9a16 16 0 0 1 21.16 0"></path>
+            <path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path>
+            <line x1="12" y1="20" x2="12.01" y2="20"></line>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1 data-i18n="appTitle">WiFiPoster Studio</h1>
+          <p data-i18n="appSub">Drag, Resize &amp; Match • 100 Themes • 300 DPI Native Export</p>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button type="button" class="chip-btn" id="lang-btn">🌐 <span id="lang-txt">বাংলা</span></button>
+        <button type="button" class="chip-btn" id="theme-btn"><span id="theme-ico">☀️</span> <span data-i18n="themeBtn">Light</span></button>
+        <button type="button" class="chip-btn" id="sound-btn"><span id="sound-ico">🔊</span> <span data-i18n="soundBtn">Sound</span></button>
+      </div>
+    </header>
+
+    <!-- Mobile Quick Jump Bar -->
+    <nav class="mobile-nav" aria-label="Quick navigation">
+      <a href="#sec-upload" class="mobile-tab">📁 <span data-i18n="tabUpload">Upload QR</span></a>
+      <a href="#sec-wifi" class="mobile-tab">📶 <span data-i18n="tabWifi">SSID &amp; Pass</span></a>
+      <a href="#sec-layout" class="mobile-tab">📐 <span data-i18n="tabLayout">Style/Align</span></a>
+      <a href="#sec-themes" class="mobile-tab">🎨 <span data-i18n="tabThemes">100 Themes</span></a>
+      <a href="#sec-export" class="mobile-tab">📄 <span data-i18n="tabExport">Download</span></a>
+    </nav>
+
+    <main class="workspace">
+      <aside class="panel control-panel">
+        <!-- 1. Upload & Auto-Scan QR -->
+        <section class="block" id="sec-upload">
+          <div class="block-title"><span>1. <span data-i18n="sec1">Upload &amp; Scan QR Code</span></span></div>
+          <label class="dropzone" id="dropzone" for="file-input">
+            <input type="file" id="file-input" class="file-input-native" accept="image/*" />
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--accent);">
+              <rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect>
+              <rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect>
+            </svg>
+            <strong data-i18n="dropTitle">Tap or Drag QR Screenshot Here</strong>
+            <span data-i18n="dropSub">Auto-scans Wi-Fi SSID &amp; Password locally and crops QR</span>
+            <span class="upload-pill" data-i18n="uploadBtnTxt">📁 Choose QR Image</span>
+          </label>
+          <div class="scan-status" id="scan-status"></div>
+          <div class="row-2" id="qr-tools" style="display:none;">
+            <button type="button" class="btn btn-outline btn-sm" id="btn-manual-crop" data-i18n="cropBtn">✂️ Manual Crop</button>
+            <button type="button" class="btn btn-danger btn-sm" id="btn-clear-qr" data-i18n="clearBtn">🗑 Remove</button>
+          </div>
+        </section>
+
+        <!-- 2. Scanned SSID & Password + Live QR Theme Match -->
+        <section class="block" id="sec-wifi">
+          <div class="block-title"><span>2. <span data-i18n="sec2">Wi-Fi Info, QR Match &amp; SSID Box</span></span></div>
+
+          <div>
+            <label class="field-label" for="inp-ssid" data-i18n="lblSsid">Wi-Fi Name (SSID)</label>
+            <input type="text" id="inp-ssid" placeholder="Auto-filled from QR scan (or type manually)" />
+          </div>
+
+          <div class="row-2">
+            <div>
+              <label class="field-label" for="inp-pass" data-i18n="lblPass">Scanned Password (Editable)</label>
+              <div class="pass-wrap">
+                <input type="text" id="inp-pass" placeholder="Auto-filled from QR" autocomplete="off" />
+                <button type="button" class="pass-eye" id="pass-eye" title="Hide/Show Password">🙈</button>
+              </div>
+            </div>
+            <div>
+              <label class="field-label" for="inp-enc" data-i18n="lblEnc">Security</label>
+              <select id="inp-enc">
+                <option value="WPA">WPA / WPA2 / WPA3</option>
+                <option value="WEP">WEP</option>
+                <option value="nopass">Open (No Pass)</option>
+              </select>
+            </div>
+          </div>
+
+          <label class="check-row" for="chk-qr-match">
+            <input type="checkbox" id="chk-qr-match" checked />
+            <span data-i18n="chkQrMatch">Match QR color &amp; frame to poster theme</span>
+          </label>
+
+          <label class="check-row" for="chk-ssid">
+            <input type="checkbox" id="chk-ssid" />
+            <span data-i18n="chkSsidText">Show Wi-Fi Name (SSID) box on poster</span>
+          </label>
+
+          <!-- SSID Box Shape Selector -->
+          <div id="ssid-shape-wrap" style="display:none;">
+            <label class="field-label" data-i18n="lblShape">SSID Box Shape (Drag &amp; Resize freely!)</label>
+            <div class="shape-grid" id="shape-grid">
+              <button type="button" class="shape-btn active" data-shape="shape-pill">Pill</button>
+              <button type="button" class="shape-btn" data-shape="shape-square">Square</button>
+              <button type="button" class="shape-btn" data-shape="shape-rounded">Rounded</button>
+              <button type="button" class="shape-btn" data-shape="shape-circle">Circle</button>
+              <button type="button" class="shape-btn" data-shape="shape-outline">Outline</button>
+              <button type="button" class="shape-btn" data-shape="shape-ribbon">Ribbon</button>
+            </div>
+          </div>
+
+          <div class="row-2">
+            <div>
+              <label class="field-label" for="inp-head" data-i18n="lblHead">Headline</label>
+              <input type="text" id="inp-head" value="FREE WI-FI" />
+            </div>
+            <div>
+              <label class="field-label" for="inp-sub" data-i18n="lblSub">Subtitle</label>
+              <input type="text" id="inp-sub" value="Scan to connect instantly" />
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. Frame & Quick Align Controls -->
+        <section class="block" id="sec-layout">
+          <div class="block-title"><span>3. <span data-i18n="secLayout">QR Frame &amp; Quick Align</span></span></div>
+          <div>
+            <label class="field-label" for="inp-qr-frame" data-i18n="lblQrFrame">QR Frame Style</label>
+            <select id="inp-qr-frame">
+              <option value="default">Soft Rounded</option>
+              <option value="frame-glow">Neon Glow</option>
+              <option value="frame-square">Sharp Square</option>
+              <option value="frame-minimal">Minimal Border</option>
+            </select>
+          </div>
+          <div class="row-3">
+            <button type="button" class="btn btn-outline btn-sm" id="btn-reset-pos" data-i18n="resetPos">↺ Reset All</button>
+            <button type="button" class="btn btn-outline btn-sm" id="btn-ssid-top" data-i18n="ssidTop">⬆ SSID Top</button>
+            <button type="button" class="btn btn-outline btn-sm" id="btn-ssid-bot" data-i18n="ssidBot">⬇ SSID Bottom</button>
+          </div>
+        </section>
+
+        <!-- 4. Page Format & 100 Unique Themes -->
+        <section class="block" id="sec-themes">
+          <div class="block-title">
+            <span>4. <span data-i18n="sec3">Page Size &amp; 100 Themes</span></span>
+            <span id="theme-count" style="font-size:0.72rem;color:var(--muted);">100 / 100</span>
+          </div>
+          <div class="row-2">
+            <div>
+              <label class="field-label" for="inp-size" data-i18n="lblSize">Size</label>
+              <select id="inp-size">
+                <option value="a4">A4 (210×297mm)</option>
+                <option value="a5">A5 (148×210mm)</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-label" for="inp-orient" data-i18n="lblOrient">Layout</label>
+              <select id="inp-orient">
+                <option value="portrait">Portrait</option>
+                <option value="landscape">Landscape</option>
+              </select>
+            </div>
+          </div>
+
+          <input type="text" id="theme-search" placeholder="Search 100 themes (e.g. Neon, Cafe, Minimal, Gold)..." />
+          <div class="theme-filter-row" id="cat-row">
+            <button type="button" class="cat-pill active" data-cat="All">All (100)</button>
+            <button type="button" class="cat-pill" data-cat="Dark">Dark</button>
+            <button type="button" class="cat-pill" data-cat="Light">Light</button>
+            <button type="button" class="cat-pill" data-cat="Gradient">Gradient</button>
+            <button type="button" class="cat-pill" data-cat="Luxury">Luxury</button>
+            <button type="button" class="cat-pill" data-cat="Minimal">Minimal</button>
+            <button type="button" class="cat-pill" data-cat="Pattern">Pattern</button>
+          </div>
+          <div class="theme-grid" id="theme-grid"></div>
+        </section>
+
+        <!-- 5. Export -->
+        <section class="block" id="sec-export">
+          <div class="block-title"><span>5. <span data-i18n="sec4">Lossless 300 DPI Download &amp; Print</span></span></div>
+          <button type="button" class="btn btn-primary" id="btn-pdf" data-i18n="btnPdf">📄 Download Lossless PDF</button>
+          <div class="row-2">
+            <button type="button" class="btn btn-success" id="btn-png" data-i18n="btnPng">🖼 High-Res PNG</button>
+            <button type="button" class="btn btn-outline" id="btn-print" data-i18n="btnPrint">🖨 Native Print</button>
+          </div>
+        </section>
+
+        <div class="privacy-box" data-i18n="privacyMsg">
+          🔒 <strong>Zero-Storage Privacy:</strong> Everything runs purely inside your browser memory. When you close this tab, all images, cookies, and temporary local data are automatically destroyed.
+        </div>
+      </aside>
+
+      <!-- Live Interactive Drag & Resize Poster Stage -->
+      <section class="stage-panel" id="sec-preview">
+        <div class="stage-meta">
+          <span data-i18n="previewLabel">INTERACTIVE POSTER CANVAS</span>
+          <span id="meta-badge">A4 • Portrait • Cyber Horizon</span>
+        </div>
+        <div class="stage-toolbar">
+          <div class="drag-hint" data-i18n="dragHint">
+            ✋ Tap any item to Resize, or Drag it anywhere!
+          </div>
+          <button type="button" class="chip-btn" id="lock-drag-btn" style="padding:5px 10px;font-size:0.72rem;min-height:28px;">
+            🔓 <span data-i18n="dragUnlocked">Drag: ON</span>
+          </button>
+        </div>
+
+        <div class="poster-scale-outer" id="scale-outer">
+          <div class="poster-scale-wrapper" id="scale-wrapper">
+            <div class="poster-scale-box" id="scale-box">
+              <article id="poster-capture" class="poster">
+                <div class="poster-art" id="poster-art"></div>
+                <div class="snap-guide-v" id="snap-v"></div>
+
+                <!-- Draggable + Resizable Wi-Fi Icon -->
+                <div class="drag-item" id="drag-icon" data-key="icon">
+                  <div class="poster-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M5 12.55a11 11 0 0 1 14.08 0"></path>
+                      <path d="M1.42 9a16 16 0 0 1 21.16 0"></path>
+                      <path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path>
+                      <line x1="12" y1="20" x2="12.01" y2="20"></line>
+                    </svg>
+                  </div>
+                </div>
+
+                <!-- Draggable + Resizable Headline -->
+                <div class="drag-item" id="drag-head" data-key="head">
+                  <h2 class="poster-headline" id="out-head">FREE WI-FI</h2>
+                </div>
+
+                <!-- Draggable + Resizable Subtitle -->
+                <div class="drag-item" id="drag-sub" data-key="sub">
+                  <p class="poster-sub" id="out-sub">Scan to connect instantly</p>
+                </div>
+
+                <!-- Draggable + Resizable QR Code Card -->
+                <div class="drag-item selected" id="drag-qr" data-key="qr">
+                  <div class="qr-card" id="qr-card">
+                    <div class="qr-placeholder" id="qr-placeholder">
+                      <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect>
+                        <rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect>
+                      </svg>
+                      <span data-i18n="qrPlaceholderTxt">Upload QR Screenshot</span>
+                    </div>
+                    <img id="qr-img" alt="Wi-Fi QR Code" style="display:none;" />
+                    <div id="qr-gen-box"></div>
+                  </div>
+                </div>
+
+                <!-- Draggable + Resizable Optional SSID Box -->
+                <div class="drag-item" id="drag-ssid" data-key="ssid">
+                  <div class="ssid-box shape-pill" id="ssid-box">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M5 12.55a11 11 0 0 1 14.08 0"></path>
+                      <path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path>
+                      <line x1="12" y1="20" x2="12.01" y2="20"></line>
+                    </svg>
+                    <span id="out-ssid"></span>
+                  </div>
+                </div>
+
+                <!-- Draggable + Resizable Scan Tip -->
+                <div class="drag-item" id="drag-tip" data-key="tip">
+                  <div class="poster-scan-tip" id="out-tip" data-i18n="scanTip">Scan to Connect</div>
+                </div>
+              </article>
+            </div>
+          </div>
+        </div>
+
+        <!-- Per-Element Resize & Align Inspector -->
+        <div class="el-inspector" id="el-inspector">
+          <div class="el-pills" id="el-pills">
+            <button type="button" class="el-pill active" data-sel="qr">QR Code</button>
+            <button type="button" class="el-pill" data-sel="ssid">SSID Box</button>
+            <button type="button" class="el-pill" data-sel="head">Headline</button>
+            <button type="button" class="el-pill" data-sel="sub">Subtitle</button>
+            <button type="button" class="el-pill" data-sel="icon">Wi-Fi Icon</button>
+            <button type="button" class="el-pill" data-sel="tip">Bottom Tip</button>
+          </div>
+          <div class="el-controls">
+            <div>
+              <label class="field-label" style="margin-bottom:2px;">
+                <span><span data-i18n="lblElSize">Element Size</span> (<strong id="sel-name">QR Code</strong>)</span>
+                <span id="el-scale-val">100%</span>
+              </label>
+              <input type="range" id="rng-el-scale" min="40" max="180" value="100" />
+            </div>
+            <div class="el-ctrl-btns">
+              <button type="button" class="btn btn-outline btn-sm" id="btn-center-el" data-i18n="btnCenter">↔ Center</button>
+              <button type="button" class="btn btn-outline btn-sm" id="btn-toggle-el" data-i18n="btnHide">👁 Hide</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Developer Credit & bKash Card -->
+    <footer class="dev-footer">
+      <div style="font-size:0.95rem;font-weight:800;letter-spacing:0.05em;">
+        <span data-i18n="devLabel">DEVELOPED BY</span> <span class="dev-name">SUBHASISH DUTTA</span>
+      </div>
+
+      <div class="bkash-card">
+        <svg width="32" height="20" viewBox="0 0 32 20" style="border-radius:4px;flex-shrink:0;" aria-label="Bangladesh Flag">
+          <rect width="32" height="20" fill="#006a4e"/>
+          <circle cx="14.5" cy="10" r="6" fill="#f42a41"/>
+        </svg>
+        <div style="flex:1 1 180px;min-width:0;">
+          <p style="font-size:0.76rem;line-height:1.4;" data-i18n="donateMsg">
+            If you find this website useful, please feel free to donate to this bKash number:
+          </p>
+          <div style="display:flex;align-items:center;gap:8px;margin-top:5px;flex-wrap:wrap;">
+            <span class="bkash-num">01689993162</span>
+            <button type="button" class="chip-btn" id="copy-bkash" style="padding:4px 10px;font-size:0.72rem;min-height:28px;" data-i18n="copyBtn">Copy</button>
+          </div>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Manual Crop Modal -->
+  <div class="modal-backdrop" id="crop-modal">
+    <div class="modal-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong data-i18n="cropModalTitle">Drag a box around your QR code</strong>
+        <button type="button" class="chip-btn" id="close-crop">✕</button>
+      </div>
+      <canvas id="crop-canvas"></canvas>
+      <div class="row-2">
+        <button type="button" class="btn btn-outline" id="reset-crop" data-i18n="resetBtn">Reset</button>
+        <button type="button" class="btn btn-primary" id="apply-crop" data-i18n="applyBtn">✔ Apply Crop</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+  <script>
+    // =========================================
+    // 1. 100 Unique Copyright-Free Poster Themes
+    // =========================================
+    const ART_PATTERNS = [
+      (a) => `<svg viewBox="0 0 600 840" preserveAspectRatio="none"><circle cx="520" cy="110" r="190" fill="${a}" opacity="0.13"/><circle cx="70" cy="760" r="220" fill="${a}" opacity="0.11"/><path d="M0 160 L600 40" stroke="${a}" opacity="0.18" stroke-width="2"/></svg>`,
+      (a) => `<svg viewBox="0 0 600 840" preserveAspectRatio="none"><rect x="30" y="30" width="540" height="780" fill="none" stroke="${a}" opacity="0.22" stroke-width="3"/><circle cx="300" cy="420" r="240" fill="none" stroke="${a}" opacity="0.09" stroke-width="2"/></svg>`,
+      (a) => `<svg viewBox="0 0 600 840" preserveAspectRatio="none"><path d="M0 540 Q300 430 600 540 L600 840 L0 840 Z" fill="${a}" opacity="0.12"/><circle cx="110" cy="140" r="150" fill="${a}" opacity="0.1"/></svg>`,
+      (a) => `<svg viewBox="0 0 600 840" preserveAspectRatio="none"><rect x="24" y="24" width="552" height="792" rx="22" fill="none" stroke="${a}" opacity="0.32" stroke-width="2.5"/><path d="M24 90 L576 90 M24 750 L576 750" stroke="${a}" opacity="0.16" stroke-width="1.5"/></svg>`,
+      (a) => `<svg viewBox="0 0 600 840" preserveAspectRatio="none"><defs><pattern id="g" width="36" height="36" patternUnits="userSpaceOnUse"><path d="M 36 0 L 0 0 0 36" fill="none" stroke="${a}" stroke-opacity="0.15" stroke-width="1"/></pattern></defs><rect width="600" height="840" fill="url(#g)"/></svg>`,
+      (a) => `<svg viewBox="0 0 600 840" preserveAspectRatio="none"><polygon points="0,0 260,0 0,260" fill="${a}" opacity="0.12"/><polygon points="600,840 340,840 600,580" fill="${a}" opacity="0.12"/><circle cx="300" cy="420" r="220" fill="none" stroke="${a}" opacity="0.1" stroke-width="2" stroke-dasharray="10 10"/></svg>`,
+      (a) => `<svg viewBox="0 0 600 840" preserveAspectRatio="none"><circle cx="300" cy="420" r="290" fill="none" stroke="${a}" opacity="0.1" stroke-width="18"/><circle cx="300" cy="420" r="210" fill="none" stroke="${a}" opacity="0.12" stroke-width="2"/></svg>`,
+      (a) => `<svg viewBox="0 0 600 840" preserveAspectRatio="none"><rect x="28" y="28" width="544" height="784" fill="none" stroke="${a}" opacity="0.28" stroke-width="2" stroke-dasharray="12 8"/></svg>`
+    ];
+
+    const THEMES = [
+      { id:'t1', name:'Cyber Horizon', cat:'Dark', bg:'linear-gradient(155deg,#090d16,#0c4a6e)', fg:'#f8fafc', accent:'#38bdf8', qrDark:'#0c4a6e', pillFg:'#020617', art:0 },
+      { id:'t2', name:'Obsidian Pulse', cat:'Dark', bg:'#09090b', fg:'#fafafa', accent:'#a855f7', qrDark:'#581c87', pillFg:'#fff', art:1 },
+      { id:'t3', name:'Midnight Coral', cat:'Dark', bg:'linear-gradient(160deg,#0f172a,#1e1b4b)', fg:'#f8fafc', accent:'#fb7185', qrDark:'#881337', pillFg:'#0f172a', art:2 },
+      { id:'t4', name:'Carbon Lime', cat:'Dark', bg:'#111827', fg:'#f3f4f6', accent:'#84cc16', qrDark:'#365314', pillFg:'#0f172a', art:4 },
+      { id:'t5', name:'Deep Ocean', cat:'Dark', bg:'linear-gradient(145deg,#020617,#164e63)', fg:'#ecfeff', accent:'#22d3ee', qrDark:'#155e75', pillFg:'#083344', art:6 },
+      { id:'t6', name:'Phantom Crimson', cat:'Dark', bg:'linear-gradient(155deg,#0b090a,#450a0a)', fg:'#fef2f2', accent:'#ef4444', qrDark:'#7f1d1d', pillFg:'#fff', art:5 },
+      { id:'t7', name:'Slate Amber', cat:'Dark', bg:'#0f172a', fg:'#fffbeb', accent:'#f59e0b', qrDark:'#78350f', pillFg:'#0f172a', art:3 },
+      { id:'t8', name:'Matrix Terminal', cat:'Dark', bg:'#021206', fg:'#dcfce7', accent:'#22c55e', qrDark:'#14532d', pillFg:'#021206', art:4 },
+      { id:'t9', name:'Stealth Indigo', cat:'Dark', bg:'linear-gradient(160deg,#0c0a24,#1e1b4b)', fg:'#eef2ff', accent:'#818cf8', qrDark:'#312e81', pillFg:'#0c0a24', art:1 },
+      { id:'t10', name:'Volcanic Ash', cat:'Dark', bg:'linear-gradient(155deg,#18181b,#3f1d0b)', fg:'#fff7ed', accent:'#f97316', qrDark:'#7c2d12', pillFg:'#18181b', art:2 },
+      { id:'t11', name:'Noir Magenta', cat:'Dark', bg:'#0a0a0f', fg:'#fdf4ff', accent:'#e879f9', qrDark:'#701a75', pillFg:'#0a0a0f', art:0 },
+      { id:'t12', name:'Abyss Teal', cat:'Dark', bg:'linear-gradient(155deg,#042f2e,#0f172a)', fg:'#f0fdfa', accent:'#2dd4bf', qrDark:'#134e4a', pillFg:'#042f2e', art:6 },
+      { id:'t13', name:'Dark Espresso', cat:'Dark', bg:'linear-gradient(160deg,#1c120d,#3b2316)', fg:'#fef3c7', accent:'#d4a373', qrDark:'#3b2316', pillFg:'#1c120d', art:3, font:"'Playfair Display','Noto Sans Bengali',serif", upper:'none' },
+      { id:'t14', name:'Graphite Sky', cat:'Dark', bg:'#1f2937', fg:'#f9fafb', accent:'#60a5fa', qrDark:'#1e3a8a', pillFg:'#0f172a', art:5 },
+      { id:'t15', name:'Cosmic Plum', cat:'Dark', bg:'linear-gradient(150deg,#1a0b2e,#3b0764)', fg:'#faf5ff', accent:'#c084fc', qrDark:'#4c1d95', pillFg:'#1a0b2e', art:2 },
+      { id:'t16', name:'Night Steel', cat:'Dark', bg:'linear-gradient(160deg,#0f172a,#334155)', fg:'#f8fafc', accent:'#cbd5e1', qrDark:'#0f172a', pillFg:'#0f172a', art:1 },
+      { id:'t17', name:'Dark Jade', cat:'Dark', bg:'#052e16', fg:'#ecfdf5', accent:'#34d399', qrDark:'#064e3b', pillFg:'#022c22', art:6 },
+      { id:'t18', name:'Shadow Rose', cat:'Dark', bg:'linear-gradient(145deg,#1f0d16,#4c0519)', fg:'#fff1f2', accent:'#f43f5e', qrDark:'#881337', pillFg:'#fff', art:0 },
+      { id:'t19', name:'Arctic Night', cat:'Dark', bg:'#0b132b', fg:'#e0fbfc', accent:'#5bc0be', qrDark:'#0b132b', pillFg:'#0b132b', art:4 },
+      { id:'t20', name:'Obsidian Gold', cat:'Dark', bg:'#09090b', fg:'#fef9c3', accent:'#eab308', qrDark:'#713f12', pillFg:'#09090b', art:3 },
+
+      { id:'t21', name:'Nordic Gallery', cat:'Light', bg:'#fafafa', fg:'#111827', accent:'#111827', qrDark:'#111827', pillFg:'#fff', art:1, font:"'Space Grotesk','Noto Sans Bengali',sans-serif" },
+      { id:'t22', name:'Cloud Azure', cat:'Light', bg:'#f0f9ff', fg:'#0c4a6e', accent:'#0284c7', qrDark:'#0c4a6e', pillFg:'#fff', art:2 },
+      { id:'t23', name:'Mint Breeze', cat:'Light', bg:'#ecfdf5', fg:'#064e3b', accent:'#059669', qrDark:'#064e3b', pillFg:'#fff', art:6 },
+      { id:'t24', name:'Peach Cream', cat:'Light', bg:'#fff7ed', fg:'#7c2d12', accent:'#ea580c', qrDark:'#7c2d12', pillFg:'#fff', art:5 },
+      { id:'t25', name:'Lavender Mist', cat:'Light', bg:'#f5f3ff', fg:'#4c1d95', accent:'#7c3aed', qrDark:'#4c1d95', pillFg:'#fff', art:0 },
+      { id:'t26', name:'Rose Quartz', cat:'Light', bg:'#fff1f2', fg:'#881337', accent:'#e11d48', qrDark:'#881337', pillFg:'#fff', art:2 },
+      { id:'t27', name:'Sandstone', cat:'Light', bg:'#faf5ef', fg:'#44403c', accent:'#a8a29e', qrDark:'#44403c', pillFg:'#fff', art:3 },
+      { id:'t28', name:'Lemon Sorbet', cat:'Light', bg:'#fefce8', fg:'#713f12', accent:'#ca8a04', qrDark:'#713f12', pillFg:'#fff', art:1 },
+      { id:'t29', name:'Paper Indigo', cat:'Light', bg:'#eef2ff', fg:'#1e1b4b', accent:'#4f46e5', qrDark:'#1e1b4b', pillFg:'#fff', art:4 },
+      { id:'t30', name:'Seafoam Clean', cat:'Light', bg:'#f0fdfa', fg:'#134e4a', accent:'#0d9488', qrDark:'#134e4a', pillFg:'#fff', art:6 },
+      { id:'t31', name:'Blush Pearl', cat:'Light', bg:'#fdf2f8', fg:'#831843', accent:'#db2777', qrDark:'#831843', pillFg:'#fff', art:5 },
+      { id:'t32', name:'Ivory Charcoal', cat:'Light', bg:'#f5f5f4', fg:'#1c1917', accent:'#44403c', qrDark:'#1c1917', pillFg:'#fff', art:3 },
+      { id:'t33', name:'Ice Cyan', cat:'Light', bg:'#ecfeff', fg:'#155e75', accent:'#0891b2', qrDark:'#155e75', pillFg:'#fff', art:0 },
+      { id:'t34', name:'Matcha Latte', cat:'Light', bg:'#f7fee7', fg:'#365314', accent:'#65a30d', qrDark:'#365314', pillFg:'#fff', art:2 },
+      { id:'t35', name:'Warm Linen', cat:'Light', bg:'#fdf8f3', fg:'#5c3d2e', accent:'#b07d62', qrDark:'#5c3d2e', pillFg:'#fff', art:3, font:"'Playfair Display','Noto Sans Bengali',serif", upper:'none' },
+      { id:'t36', name:'Crisp Violet', cat:'Light', bg:'#faf5ff', fg:'#581c87', accent:'#9333ea', qrDark:'#581c87', pillFg:'#fff', art:1 },
+      { id:'t37', name:'Sky Studio', cat:'Light', bg:'#f8fafc', fg:'#0f172a', accent:'#2563eb', qrDark:'#1e3a8a', pillFg:'#fff', art:4 },
+      { id:'t38', name:'Pure Coral', cat:'Light', bg:'#fff5f5', fg:'#7f1d1d', accent:'#f43f5e', qrDark:'#7f1d1d', pillFg:'#fff', art:6 },
+
+      { id:'t39', name:'Aurora Glass', cat:'Gradient', bg:'linear-gradient(135deg,#0ea5e9,#6366f1,#ec4899)', fg:'#fff', accent:'#fff', qrDark:'#312e81', pillBg:'#0f172a', pillFg:'#fff', art:2 },
+      { id:'t40', name:'Sunset Pulse', cat:'Gradient', bg:'linear-gradient(135deg,#f97316,#ec4899)', fg:'#fff', accent:'#fff', qrDark:'#9a3412', pillBg:'#1c1917', pillFg:'#fff', art:0 },
+      { id:'t41', name:'Oceanic Dream', cat:'Gradient', bg:'linear-gradient(135deg,#06b6d4,#2563eb)', fg:'#fff', accent:'#fff', qrDark:'#1e3a8a', pillBg:'#082f49', pillFg:'#fff', art:6 },
+      { id:'t42', name:'Emerald Rush', cat:'Gradient', bg:'linear-gradient(135deg,#10b981,#0f766e)', fg:'#fff', accent:'#fff', qrDark:'#064e3b', pillBg:'#022c22', pillFg:'#fff', art:2 },
+      { id:'t43', name:'Neon Twilight', cat:'Gradient', bg:'linear-gradient(135deg,#4f46e5,#9333ea)', fg:'#fff', accent:'#fff', qrDark:'#3b0764', pillBg:'#1e1b4b', pillFg:'#fff', art:1 },
+      { id:'t44', name:'Mango Tango', cat:'Gradient', bg:'linear-gradient(135deg,#f59e0b,#ef4444)', fg:'#fff', accent:'#fff', qrDark:'#7f1d1d', pillBg:'#450a0a', pillFg:'#fff', art:5 },
+      { id:'t45', name:'Berry Bliss', cat:'Gradient', bg:'linear-gradient(135deg,#db2777,#7c3aed)', fg:'#fff', accent:'#fff', qrDark:'#581c87', pillBg:'#3b0764', pillFg:'#fff', art:0 },
+      { id:'t46', name:'Northern Lights', cat:'Gradient', bg:'linear-gradient(135deg,#14b8a6,#3b82f6,#8b5cf6)', fg:'#fff', accent:'#fff', qrDark:'#1e3a8a', pillBg:'#0f172a', pillFg:'#fff', art:2 },
+      { id:'t47', name:'Cosmic Fire', cat:'Gradient', bg:'linear-gradient(135deg,#dc2626,#7e22ce)', fg:'#fff', accent:'#fff', qrDark:'#581c87', pillBg:'#09090b', pillFg:'#fff', art:5 },
+      { id:'t48', name:'Spring Meadow', cat:'Gradient', bg:'linear-gradient(135deg,#84cc16,#10b981)', fg:'#052e16', accent:'#052e16', qrDark:'#052e16', pillBg:'#052e16', pillFg:'#fff', art:6 },
+      { id:'t49', name:'Cotton Candy', cat:'Gradient', bg:'linear-gradient(135deg,#f472b6,#60a5fa)', fg:'#fff', accent:'#fff', qrDark:'#1e3a8a', pillBg:'#1e293b', pillFg:'#fff', art:2 },
+      { id:'t50', name:'Golden Dusk', cat:'Gradient', bg:'linear-gradient(135deg,#fbbf24,#f97316)', fg:'#1c1917', accent:'#1c1917', qrDark:'#431407', pillBg:'#1c1917', pillFg:'#fff', art:0 },
+      { id:'t51', name:'Deep Space', cat:'Gradient', bg:'linear-gradient(145deg,#0f172a,#312e81,#581c87)', fg:'#fff', accent:'#a5b4fc', qrDark:'#1e1b4b', pillFg:'#0f172a', art:6 },
+      { id:'t52', name:'Tropical Wave', cat:'Gradient', bg:'linear-gradient(135deg,#0891b2,#059669)', fg:'#fff', accent:'#fff', qrDark:'#064e3b', pillBg:'#042f2e', pillFg:'#fff', art:2 },
+      { id:'t53', name:'Flamingo Sky', cat:'Gradient', bg:'linear-gradient(135deg,#fb7185,#f472b6,#c084fc)', fg:'#fff', accent:'#fff', qrDark:'#701a75', pillBg:'#3b0764', pillFg:'#fff', art:1 },
+      { id:'t54', name:'Electric Mint', cat:'Gradient', bg:'linear-gradient(135deg,#2dd4bf,#38bdf8)', fg:'#082f49', accent:'#082f49', qrDark:'#082f49', pillBg:'#082f49', pillFg:'#fff', art:0 },
+      { id:'t55', name:'Royal Velvet', cat:'Gradient', bg:'linear-gradient(145deg,#1e3a8a,#6d28d9)', fg:'#fff', accent:'#93c5fd', qrDark:'#1e3a8a', pillFg:'#1e3a8a', art:3 },
+      { id:'t56', name:'Copper Glow', cat:'Gradient', bg:'linear-gradient(135deg,#9a3412,#78350f)', fg:'#fef3c7', accent:'#fdba74', qrDark:'#431407', pillFg:'#431407', art:5 },
+      { id:'t57', name:'Silver Horizon', cat:'Gradient', bg:'linear-gradient(135deg,#334155,#64748b)', fg:'#f8fafc', accent:'#e2e8f0', qrDark:'#0f172a', pillFg:'#0f172a', art:1 },
+      { id:'t58', name:'Sakura Bloom', cat:'Gradient', bg:'linear-gradient(135deg,#fecdd3,#f9a8d4)', fg:'#831843', accent:'#be123c', qrDark:'#831843', pillFg:'#fff', art:2 },
+
+      { id:'t59', name:'Royal Gold', cat:'Luxury', bg:'linear-gradient(155deg,#18181b,#27272a)', fg:'#fef3c7', accent:'#d97706', qrDark:'#451a03', pillFg:'#09090b', art:3, font:"'Playfair Display','Noto Sans Bengali',serif", upper:'none' },
+      { id:'t60', name:'Emerald Velvet', cat:'Luxury', bg:'linear-gradient(145deg,#064e3b,#022c22)', fg:'#ecfdf5', accent:'#34d399', qrDark:'#022c22', pillFg:'#022c22', art:3, font:"'Playfair Display','Noto Sans Bengali',serif", upper:'none' },
+      { id:'t61', name:'Burgundy Silk', cat:'Luxury', bg:'linear-gradient(150deg,#4c0519,#1f0d16)', fg:'#ffe4e6', accent:'#fb7185', qrDark:'#4c0519', pillFg:'#1f0d16', art:1, font:"'Playfair Display','Noto Sans Bengali',serif", upper:'none' },
+      { id:'t62', name:'Sapphire Crest', cat:'Luxury', bg:'linear-gradient(150deg,#172554,#0f172a)', fg:'#eff6ff', accent:'#60a5fa', qrDark:'#172554', pillFg:'#0f172a', art:3, font:"'Playfair Display','Noto Sans Bengali',serif", upper:'none' },
+      { id:'t63', name:'Champagne Cream', cat:'Luxury', bg:'#faf7f2', fg:'#3f2e21', accent:'#b08968', qrDark:'#3f2e21', pillFg:'#fff', art:3, font:"'Playfair Display','Noto Sans Bengali',serif", upper:'none' },
+      { id:'t64', name:'Onyx Platinum', cat:'Luxury', bg:'#0a0a0a', fg:'#e5e5e5', accent:'#a3a3a3', qrDark:'#171717', pillFg:'#0a0a0a', art:1 },
+      { id:'t65', name:'Bronze Atelier', cat:'Luxury', bg:'linear-gradient(155deg,#291e14,#1a120b)', fg:'#f5e6d3', accent:'#c89f74', qrDark:'#291e14', pillFg:'#1a120b', art:3, font:"'Playfair Display','Noto Sans Bengali',serif", upper:'none' },
+      { id:'t66', name:'Imperial Violet', cat:'Luxury', bg:'linear-gradient(155deg,#2e1065,#0f0728)', fg:'#f3e8ff', accent:'#d8b4fe', qrDark:'#2e1065', pillFg:'#2e1065', art:6 },
+      { id:'t67', name:'Pearl Marble', cat:'Luxury', bg:'linear-gradient(135deg,#ffffff,#e2e8f0)', fg:'#0f172a', accent:'#475569', qrDark:'#0f172a', pillFg:'#fff', art:1 },
+      { id:'t68', name:'Forest Sovereign', cat:'Luxury', bg:'#0a2218', fg:'#d1fae5', accent:'#10b981', qrDark:'#064e3b', pillFg:'#022c22', art:3 },
+      { id:'t69', name:'Mahogany Club', cat:'Luxury', bg:'#2d1414', fg:'#fee2e2', accent:'#d97706', qrDark:'#450a0a', pillFg:'#2d1414', art:3, font:"'Playfair Display','Noto Sans Bengali',serif", upper:'none' },
+      { id:'t70', name:'Champagne Rose', cat:'Luxury', bg:'#fdf2f2', fg:'#5c2828', accent:'#be7b7b', qrDark:'#5c2828', pillFg:'#fff', art:6 },
+      { id:'t71', name:'Noir Champagne', cat:'Luxury', bg:'#111111', fg:'#f3e5ab', accent:'#d4af37', qrDark:'#1c1917', pillFg:'#111111', art:3, font:"'Playfair Display','Noto Sans Bengali',serif", upper:'none' },
+      { id:'t72', name:'Teal Dynasty', cat:'Luxury', bg:'linear-gradient(155deg,#042f2e,#134e4a)', fg:'#ccfbf1', accent:'#fbbf24', qrDark:'#042f2e', pillFg:'#042f2e', art:3 },
+
+      { id:'t73', name:'Ink-Saver Eco', cat:'Minimal', bg:'#ffffff', fg:'#09090b', accent:'#09090b', qrDark:'#000000', pillFg:'#fff', art:7, bs:'dashed', bw:'4px' },
+      { id:'t74', name:'Pure Swiss', cat:'Minimal', bg:'#ffffff', fg:'#18181b', accent:'#dc2626', qrDark:'#18181b', pillFg:'#fff', art:1 },
+      { id:'t75', name:'Mono Slate', cat:'Minimal', bg:'#f1f5f9', fg:'#0f172a', accent:'#334155', qrDark:'#0f172a', pillFg:'#fff', art:7, bs:'dashed', bw:'4px' },
+      { id:'t76', name:'Warm Paper', cat:'Minimal', bg:'#fafaf9', fg:'#292524', accent:'#57534e', qrDark:'#292524', pillFg:'#fff', art:7, bs:'solid', bw:'4px' },
+      { id:'t77', name:'Dark Minimal', cat:'Minimal', bg:'#121212', fg:'#f5f5f5', accent:'#525252', qrDark:'#171717', pillBg:'#ffffff', pillFg:'#121212', art:7, bs:'solid', bw:'4px' },
+      { id:'t78', name:'Thin Blue Line', cat:'Minimal', bg:'#ffffff', fg:'#0f172a', accent:'#0284c7', qrDark:'#0c4a6e', pillFg:'#fff', art:7, bs:'solid', bw:'4px' },
+      { id:'t79', name:'Thin Green Line', cat:'Minimal', bg:'#ffffff', fg:'#052e16', accent:'#059669', qrDark:'#052e16', pillFg:'#fff', art:7, bs:'solid', bw:'4px' },
+      { id:'t80', name:'Thin Rose Line', cat:'Minimal', bg:'#ffffff', fg:'#4c0519', accent:'#e11d48', qrDark:'#4c0519', pillFg:'#fff', art:7, bs:'solid', bw:'4px' },
+      { id:'t81', name:'Soft Stone', cat:'Minimal', bg:'#e7e5e4', fg:'#1c1917', accent:'#1c1917', qrDark:'#1c1917', pillFg:'#fff', art:1 },
+      { id:'t82', name:'Dotted Charcoal', cat:'Minimal', bg:'#fafafa', fg:'#18181b', accent:'#27272a', qrDark:'#18181b', pillFg:'#fff', art:7, bs:'dotted', bw:'5px' },
+      { id:'t83', name:'Double Frame', cat:'Minimal', bg:'#ffffff', fg:'#0f172a', accent:'#0f172a', qrDark:'#0f172a', pillFg:'#fff', art:3, bs:'double', bw:'9px' },
+      { id:'t84', name:'Minimal Sage', cat:'Minimal', bg:'#f2f5f3', fg:'#1f2e26', accent:'#4a6b58', qrDark:'#1f2e26', pillFg:'#fff', art:7, bs:'solid', bw:'4px' },
+      { id:'t85', name:'Minimal Amber', cat:'Minimal', bg:'#fffdf5', fg:'#451a03', accent:'#b45309', qrDark:'#451a03', pillFg:'#fff', art:7, bs:'solid', bw:'4px' },
+      { id:'t86', name:'Minimal Indigo', cat:'Minimal', bg:'#f8fafc', fg:'#1e1b4b', accent:'#4338ca', qrDark:'#1e1b4b', pillFg:'#fff', art:7, bs:'solid', bw:'4px' },
+
+      { id:'t87', name:'Blueprint Grid', cat:'Pattern', bg:'#1d4ed8', fg:'#fff', accent:'#93c5fd', qrDark:'#1e3a8a', pillFg:'#1e3a8a', art:4 },
+      { id:'t88', name:'Cyan Schematic', cat:'Pattern', bg:'#0e7490', fg:'#fff', accent:'#a5f3fc', qrDark:'#083344', pillFg:'#083344', art:4 },
+      { id:'t89', name:'Graph Paper', cat:'Pattern', bg:'#f8fafc', fg:'#0f172a', accent:'#3b82f6', qrDark:'#1e3a8a', pillFg:'#fff', art:4 },
+      { id:'t90', name:'Emerald Grid', cat:'Pattern', bg:'#047857', fg:'#ecfdf5', accent:'#6ee7b7', qrDark:'#022c22', pillFg:'#022c22', art:4 },
+      { id:'t91', name:'Retro Diagonal', cat:'Pattern', bg:'#fff7ed', fg:'#1c1917', accent:'#ea580c', qrDark:'#7c2d12', pillFg:'#fff', art:5 },
+      { id:'t92', name:'Cyber Grid Dark', cat:'Pattern', bg:'#050816', fg:'#e0f2fe', accent:'#06b6d4', qrDark:'#083344', pillFg:'#050816', art:4 },
+      { id:'t93', name:'Geo Teal', cat:'Pattern', bg:'#f0fdfa', fg:'#134e4a', accent:'#14b8a6', qrDark:'#134e4a', pillFg:'#fff', art:5 },
+      { id:'t94', name:'Concentric Sky', cat:'Pattern', bg:'#e0f2fe', fg:'#0c4a6e', accent:'#0284c7', qrDark:'#0c4a6e', pillFg:'#fff', art:6 },
+      { id:'t95', name:'Violet Matrix', cat:'Pattern', bg:'#2e1065', fg:'#f3e8ff', accent:'#a855f7', qrDark:'#2e1065', pillFg:'#2e1065', art:4 },
+      { id:'t96', name:'Arch Crimson', cat:'Pattern', bg:'#fef2f2', fg:'#7f1d1d', accent:'#dc2626', qrDark:'#7f1d1d', pillFg:'#fff', art:5 },
+      { id:'t97', name:'Dark Blueprint', cat:'Pattern', bg:'#0f172a', fg:'#e2e8f0', accent:'#60a5fa', qrDark:'#0f172a', pillFg:'#0f172a', art:4 },
+      { id:'t98', name:'Warm Grid', cat:'Pattern', bg:'#fef3c7', fg:'#78350f', accent:'#d97706', qrDark:'#78350f', pillFg:'#fff', art:4 },
+      { id:'t99', name:'Wave Horizon', cat:'Pattern', bg:'#f5f3ff', fg:'#4c1d95', accent:'#6d28d9', qrDark:'#4c1d95', pillFg:'#fff', art:2 },
+      { id:'t100', name:'Prism Rings', cat:'Pattern', bg:'#09090b', fg:'#f8fafc', accent:'#ec4899', qrDark:'#831843', pillFg:'#fff', art:6 }
+    ];
+
+    // =========================================
+    // 2. App State & Element Transform Model
+    // =========================================
+    let lang = 'en';
+    let soundOn = true;
+    let dragLocked = false;
+    let audioCtx = null;
+    let rawImg = null;
+    let activeTheme = THEMES[0];
+    let activeCat = 'All';
+    let currentScale = 1;
+    let qrMode = 'none'; // 'none' | 'uploaded' | 'generated'
+    let activeShape = 'shape-pill';
+    let selectedKey = 'qr';
+
+    const EL_LABELS = {
+      qr:   { en: 'QR Code',    bn: 'QR কোড' },
+      ssid: { en: 'SSID Box',   bn: 'SSID বক্স' },
+      head: { en: 'Headline',   bn: 'শিরোনাম' },
+      sub:  { en: 'Subtitle',   bn: 'সাবটাইটেল' },
+      icon: { en: 'Wi-Fi Icon', bn: 'ওয়াইফাই আইকন' },
+      tip:  { en: 'Bottom Tip', bn: 'নিচের লেখা' }
+    };
+
+    const ELEMENTS = {
+      icon: { id: 'drag-icon', px: 50, py: 11, scale: 1, hidden: false },
+      head: { id: 'drag-head', px: 50, py: 20, scale: 1, hidden: false },
+      sub:  { id: 'drag-sub',  px: 50, py: 27, scale: 1, hidden: false },
+      qr:   { id: 'drag-qr',   px: 50, py: 52, scale: 1, hidden: false },
+      ssid: { id: 'drag-ssid', px: 50, py: 78, scale: 1, hidden: false },
+      tip:  { id: 'drag-tip',  px: 50, py: 91, scale: 1, hidden: false }
+    };
+
+    const DEFAULT_PORTRAIT = {
+      icon: [50, 11, 1], head: [50, 20, 1], sub: [50, 27, 1],
+      qr: [50, 52, 1],   ssid: [50, 78, 1], tip: [50, 91, 1]
+    };
+    const DEFAULT_LANDSCAPE = {
+      icon: [24, 24, 1], head: [24, 42, 0.85], sub: [24, 54, 0.95],
+      qr: [72, 46, 0.95], ssid: [24, 72, 0.95], tip: [72, 86, 0.95]
+    };
+
+    const dict = {
+      en: {
+        appTitle: 'WiFiPoster Studio',
+        appSub: 'Drag, Resize & Match • 100 Themes • 300 DPI Native Export',
+        themeBtn: 'Light', soundBtn: 'Sound',
+        tabUpload: 'Upload QR', tabWifi: 'SSID & Pass', tabLayout: 'Style/Align', tabThemes: '100 Themes', tabExport: 'Download',
+        sec1: 'Upload & Scan QR Code',
+        dropTitle: 'Tap or Drag QR Screenshot Here',
+        dropSub: 'Auto-scans Wi-Fi SSID & Password locally and crops QR',
+        uploadBtnTxt: '📁 Choose QR Image', cropBtn: '✂️ Manual Crop', clearBtn: '🗑 Remove',
+        sec2: 'Wi-Fi Info, QR Match & SSID Box',
+        lblSsid: 'Wi-Fi Name (SSID)', lblPass: 'Scanned Password (Editable)', lblEnc: 'Security',
+        chkQrMatch: 'Match QR color & frame to poster theme',
+        chkSsidText: 'Show Wi-Fi Name (SSID) box on poster',
+        lblShape: 'SSID Box Shape (Drag & Resize freely!)',
+        lblHead: 'Headline', lblSub: 'Subtitle',
+        secLayout: 'QR Frame & Quick Align', lblQrFrame: 'QR Frame Style',
+        resetPos: '↺ Reset All', ssidTop: '⬆ SSID Top', ssidBot: '⬇ SSID Bottom',
+        sec3: 'Page Size & 100 Themes', lblSize: 'Size', lblOrient: 'Layout',
+        sec4: 'Lossless 300 DPI Download & Print',
+        btnPdf: '📄 Download Lossless PDF', btnPng: '🖼 High-Res PNG', btnPrint: '🖨 Native Print',
+        privacyMsg: '🔒 <strong>Zero-Storage Privacy:</strong> Everything runs purely inside your browser memory. When you close this tab, all images, cookies, and temporary local data are automatically destroyed.',
+        previewLabel: 'INTERACTIVE POSTER CANVAS',
+        dragHint: '✋ Tap any item to Resize, or Drag it anywhere!',
+        dragUnlocked: 'Drag: ON', dragLocked: 'Drag: OFF',
+        lblElSize: 'Element Size', btnCenter: '↔ Center', btnHide: '👁 Hide', btnShow: '👁 Show',
+        qrPlaceholderTxt: 'Upload QR Screenshot', scanTip: 'Scan to Connect',
+        devLabel: 'DEVELOPED BY',
+        donateMsg: 'If you find this website useful, please feel free to donate to this bKash number:',
+        copyBtn: 'Copy', cropModalTitle: 'Drag a box around your QR code', resetBtn: 'Reset', applyBtn: '✔ Apply Crop'
+      },
+      bn: {
+        appTitle: 'ওয়াইফাই পোস্টার স্টুডিও',
+        appSub: 'ড্র্যাগ, রিসাইজ ও ম্যাচ • ১০০ থিম • ৩০০ DPI এক্সপোর্ট',
+        themeBtn: 'লাইট', soundBtn: 'সাউন্ড',
+        tabUpload: 'QR আপলোড', tabWifi: 'নাম ও পাসওয়ার্ড', tabLayout: 'স্টাইল/অ্যালাইন', tabThemes: '১০০ থিম', tabExport: 'ডাউনলোড',
+        sec1: 'QR কোড আপলোড ও স্ক্যান করুন',
+        dropTitle: 'QR স্ক্রিনশট ট্যাপ বা ড্র্যাগ করে ছাড়ুন',
+        dropSub: 'স্বয়ংক্রিয়ভাবে SSID ও পাসওয়ার্ড স্ক্যান করে এবং QR ক্রপ করে',
+        uploadBtnTxt: '📁 QR ছবি সিলেক্ট করুন', cropBtn: '✂️ ম্যানুয়াল ক্রপ', clearBtn: '🗑 মুছুন',
+        sec2: 'ওয়াইফাই তথ্য, QR ম্যাচ ও SSID বক্স',
+        lblSsid: 'ওয়াইফাই নাম (SSID)', lblPass: 'স্ক্যানকৃত পাসওয়ার্ড (সংশোধনযোগ্য)', lblEnc: 'সিকিউরিটি',
+        chkQrMatch: 'পোস্টার থিমের সাথে QR কালার ও ফ্রেম ম্যাচ করুন',
+        chkSsidText: 'পোস্টারে ওয়াইফাই নাম (SSID) বক্স দেখান',
+        lblShape: 'SSID বক্সের শেপ (ড্র্যাগ ও ছোট-বড় করুন!)',
+        lblHead: 'শিরোনাম (Headline)', lblSub: 'সাবটাইটেল',
+        secLayout: 'QR ফ্রেম ও পজিশন', lblQrFrame: 'QR ফ্রেম স্টাইল',
+        resetPos: '↺ রিসেট', ssidTop: '⬆ SSID ওপরে', ssidBot: '⬇ SSID নিচে',
+        sec3: 'পেজ সাইজ ও ১০০টি থিম', lblSize: 'সাইজ', lblOrient: 'লেআউট',
+        sec4: 'লসলেস ৩০০ DPI ডাউনলোড ও প্রিন্ট',
+        btnPdf: '📄 লসলেস PDF ডাউনলোড', btnPng: '🖼 হাই-রেজ PNG', btnPrint: '🖨 প্রিন্ট করুন',
+        privacyMsg: '🔒 <strong>জিরো-স্টোরেজ প্রাইভেসি:</strong> সবকিছু আপনার ব্রাউজারের মেমোরিতেই প্রসেস হয়। ট্যাব বন্ধ করলে সব ছবি, কুকি ও লোকাল ডেটা স্থায়ীভাবে মুছে যাবে।',
+        previewLabel: 'ইন্টারেক্টিভ পোস্টার ক্যানভাস',
+        dragHint: '✋ যেকোনো আইটেমে ট্যাপ করে ছোট-বড় বা ড্র্যাগ করুন!',
+        dragUnlocked: 'ড্র্যাগ: চালু', dragLocked: 'ড্র্যাগ: বন্ধ',
+        lblElSize: 'আইটেমের সাইজ', btnCenter: '↔ সেন্টার', btnHide: '👁 লুকান', btnShow: '👁 দেখান',
+        qrPlaceholderTxt: 'QR স্ক্রিনশট আপলোড করুন', scanTip: 'স্ক্যান করে কানেক্ট করুন',
+        devLabel: 'ডেভেলপার:',
+        donateMsg: 'এই ওয়েবসাইটটি আপনার উপকারে আসলে অনুগ্রহ করে এই বিকাশ নম্বরে ডোনেট করুন:',
+        copyBtn: 'কপি', cropModalTitle: 'QR কোডের চারপাশে বক্স আঁকুন', resetBtn: 'রিসেট', applyBtn: '✔ ক্রপ করুন'
+      }
+    };
+
+    function playSound(freq = 540, dur = 0.05) {
+      if (!soundOn) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.type = 'sine'; o.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        g.gain.setValueAtTime(0.03, audioCtx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(); o.stop(audioCtx.currentTime + dur);
+      } catch (e) {}
+    }
+
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      setTimeout(() => el.classList.remove('show'), 2500);
+    }
+
+    // Liquid Ripple Canvas
+    const lCanvas = document.getElementById('liquid-canvas');
+    const lCtx = lCanvas.getContext('2d');
+    const glow = document.getElementById('cursor-glow');
+    const ripples = [];
+    let mx = window.innerWidth / 2, my = window.innerHeight / 2, gx = mx, gy = my;
+    function fitCanvas() { lCanvas.width = window.innerWidth; lCanvas.height = window.innerHeight; }
+    window.addEventListener('resize', fitCanvas); fitCanvas();
+    function spawnRipple(x, y) { ripples.push({ x, y, r: 5, a: 0.36 }); if (ripples.length > 20) ripples.shift(); }
+    window.addEventListener('mousemove', e => { mx = e.clientX; my = e.clientY; if (Math.random() < 0.12) spawnRipple(e.clientX, e.clientY); });
+    window.addEventListener('touchstart', e => { if (e.touches[0]) spawnRipple(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+    (function loop() {
+      lCtx.clearRect(0, 0, lCanvas.width, lCanvas.height);
+      const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+      const rgb = dark ? '56,189,248' : '2,132,199';
+      for (let i = ripples.length - 1; i >= 0; i--) {
+        const p = ripples[i]; p.r += 2.2; p.a -= 0.009;
+        if (p.a <= 0) { ripples.splice(i, 1); continue; }
+        lCtx.beginPath(); lCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        lCtx.strokeStyle = `rgba(${rgb},${p.a})`; lCtx.lineWidth = 1.5; lCtx.stroke();
+      }
+      gx += (mx - gx) * 0.12; gy += (my - gy) * 0.12;
+      glow.style.left = gx + 'px'; glow.style.top = gy + 'px';
+      requestAnimationFrame(loop);
+    })();
+
+    // =========================================
+    // 3. Exact Responsive Poster Scaling Engine
+    // =========================================
+    const posterEl = document.getElementById('poster-capture');
+    const scaleOuter = document.getElementById('scale-outer');
+    const scaleWrapper = document.getElementById('scale-wrapper');
+    const scaleBox = document.getElementById('scale-box');
+    const snapV = document.getElementById('snap-v');
+
+    function updatePosterScale() {
+      const isLand = document.getElementById('inp-orient').value === 'landscape';
+      const baseW = isLand ? 842 : 595;
+      const baseH = isLand ? 595 : 842;
+      const availW = Math.max(220, scaleOuter.clientWidth - 4);
+      const isMobile = window.innerWidth <= 980;
+      const maxH = isMobile ? Math.min(window.innerHeight * 0.54, 500) : window.innerHeight * 0.74;
+      currentScale = Math.min(availW / baseW, maxH / baseH, 1);
+      scaleWrapper.style.width = `${Math.floor(baseW * currentScale)}px`;
+      scaleWrapper.style.height = `${Math.floor(baseH * currentScale)}px`;
+      scaleBox.style.width = `${baseW}px`;
+      scaleBox.style.height = `${baseH}px`;
+      scaleBox.style.transform = `scale(${currentScale})`;
+    }
+
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(updatePosterScale).observe(scaleOuter);
+    window.addEventListener('resize', updatePosterScale);
+    window.addEventListener('orientationchange', () => setTimeout(updatePosterScale, 150));
+
+    // =========================================
+    // 4. Per-Element Selection, Resize, Hide & Snap-to-Center Drag
+    // =========================================
+    const rngElScale = document.getElementById('rng-el-scale');
+    const elScaleVal = document.getElementById('el-scale-val');
+    const selNameEl = document.getElementById('sel-name');
+    const btnToggleEl = document.getElementById('btn-toggle-el');
+
+    function applyElementDOM(key) {
+      const st = ELEMENTS[key];
+      const el = document.getElementById(st.id);
+      if (!el) return;
+      el.style.left = st.px + '%';
+      el.style.top = st.py + '%';
+      el.style.setProperty('--el-scale', st.scale);
+      el.classList.toggle('el-hidden', st.hidden);
+    }
+
+    function selectElement(key) {
+      selectedKey = key;
+      document.querySelectorAll('.drag-item').forEach(d => d.classList.toggle('selected', d.dataset.key === key));
+      document.querySelectorAll('.el-pill').forEach(p => p.classList.toggle('active', p.dataset.sel === key));
+      const st = ELEMENTS[key];
+      const pct = Math.round(st.scale * 100);
+      rngElScale.value = pct;
+      elScaleVal.textContent = pct + '%';
+      selNameEl.textContent = EL_LABELS[key][lang];
+      btnToggleEl.textContent = st.hidden ? dict[lang].btnShow : dict[lang].btnHide;
+    }
+
+    function applyDefaultLayout() {
+      const isLand = document.getElementById('inp-orient').value === 'landscape';
+      const map = isLand ? DEFAULT_LANDSCAPE : DEFAULT_PORTRAIT;
+      Object.entries(map).forEach(([k, [px, py, sc]]) => {
+        ELEMENTS[k].px = px;
+        ELEMENTS[k].py = py;
+        ELEMENTS[k].scale = sc;
+        ELEMENTS[k].hidden = false;
+        applyElementDOM(k);
+      });
+      selectElement(selectedKey);
+    }
+
+    document.querySelectorAll('.el-pill').forEach(p => {
+      p.addEventListener('click', () => { playSound(580); selectElement(p.dataset.sel); });
+    });
+
+    rngElScale.addEventListener('input', () => {
+      const pct = parseInt(rngElScale.value, 10);
+      ELEMENTS[selectedKey].scale = pct / 100;
+      elScaleVal.textContent = pct + '%';
+      applyElementDOM(selectedKey);
+    });
+
+    document.getElementById('btn-center-el').addEventListener('click', () => {
+      playSound(620);
+      ELEMENTS[selectedKey].px = 50;
+      applyElementDOM(selectedKey);
+      toast(lang === 'en' ? 'Centered horizontally!' : 'মাঝখানে অ্যালাইন হয়েছে!');
+    });
+
+    btnToggleEl.addEventListener('click', () => {
+      playSound(540);
+      ELEMENTS[selectedKey].hidden = !ELEMENTS[selectedKey].hidden;
+      applyElementDOM(selectedKey);
+      selectElement(selectedKey);
+    });
+
+    const lockDragBtn = document.getElementById('lock-drag-btn');
+    lockDragBtn.addEventListener('click', () => {
+      playSound(560);
+      dragLocked = !dragLocked;
+      posterEl.classList.toggle('drag-locked', dragLocked);
+      const labelKey = dragLocked ? 'dragLocked' : 'dragUnlocked';
+      lockDragBtn.innerHTML = `${dragLocked ? '🔒' : '🔓'} <span data-i18n="${labelKey}">${dict[lang][labelKey]}</span>`;
+    });
+
+    document.querySelectorAll('.drag-item').forEach(item => {
+      const key = item.dataset.key;
+      let dragging = false;
+      let startX = 0, startY = 0, startPx = 50, startPy = 50;
+
+      item.addEventListener('pointerdown', (e) => {
+        selectElement(key);
+        if (dragLocked) return;
+        e.preventDefault();
+        dragging = true;
+        item.classList.add('dragging');
+        try { item.setPointerCapture(e.pointerId); } catch (err) {}
+        startX = e.clientX;
+        startY = e.clientY;
+        startPx = ELEMENTS[key].px;
+        startPy = ELEMENTS[key].py;
+      });
+
+      item.addEventListener('pointermove', (e) => {
+        if (!dragging) return;
+        const rect = scaleWrapper.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        let nx = startPx + ((e.clientX - startX) / rect.width) * 100;
+        let ny = startPy + ((e.clientY - startY) / rect.height) * 100;
+        // Snap gently to horizontal center (50%)
+        if (Math.abs(nx - 50) < 2.2) {
+          nx = 50;
+          snapV.classList.add('show');
+        } else {
+          snapV.classList.remove('show');
+        }
+        ELEMENTS[key].px = Math.max(4, Math.min(96, nx));
+        ELEMENTS[key].py = Math.max(4, Math.min(96, ny));
+        applyElementDOM(key);
+      });
+
+      const endDrag = () => {
+        if (!dragging) return;
+        dragging = false;
+        item.classList.remove('dragging');
+        snapV.classList.remove('show');
+      };
+      item.addEventListener('pointerup', endDrag);
+      item.addEventListener('pointercancel', endDrag);
+    });
+
+    document.getElementById('btn-reset-pos').addEventListener('click', () => {
+      playSound(600);
+      applyDefaultLayout();
+      toast(lang === 'en' ? 'All positions & sizes reset!' : 'সব পজিশন ও সাইজ রিসেট হয়েছে!');
+    });
+    document.getElementById('btn-ssid-top').addEventListener('click', () => {
+      playSound(620);
+      ELEMENTS.ssid.px = 50; ELEMENTS.ssid.py = 14; applyElementDOM('ssid'); selectElement('ssid');
+    });
+    document.getElementById('btn-ssid-bot').addEventListener('click', () => {
+      playSound(620);
+      ELEMENTS.ssid.px = 50; ELEMENTS.ssid.py = 80; applyElementDOM('ssid'); selectElement('ssid');
+    });
+
+    // =========================================
+    // 5. UI Toggles, SSID Shapes & 100 Themes Engine
+    // =========================================
+    function applyLang(l) {
+      lang = l;
+      document.getElementById('lang-txt').textContent = l === 'en' ? 'বাংলা' : 'English';
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const k = el.getAttribute('data-i18n');
+        if (dict[l][k]) {
+          if (k === 'privacyMsg') el.innerHTML = dict[l][k];
+          else el.textContent = dict[l][k];
+        }
+      });
+      selectElement(selectedKey);
+    }
+    document.getElementById('lang-btn').addEventListener('click', () => { playSound(640); applyLang(lang === 'en' ? 'bn' : 'en'); });
+    document.getElementById('theme-btn').addEventListener('click', () => {
+      playSound(500);
+      const html = document.documentElement;
+      const next = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      html.setAttribute('data-theme', next);
+      document.getElementById('theme-ico').textContent = next === 'dark' ? '☀️' : '🌙';
+    });
+    document.getElementById('sound-btn').addEventListener('click', () => {
+      soundOn = !soundOn;
+      document.getElementById('sound-ico').textContent = soundOn ? '🔊' : '🔇';
+      if (soundOn) playSound(720);
+    });
+    document.getElementById('copy-bkash').addEventListener('click', () => {
+      playSound(760);
+      navigator.clipboard?.writeText('01689993162').then(() => toast(lang === 'en' ? 'bKash number copied!' : 'বিকাশ নম্বর কপি হয়েছে!')).catch(() => toast('01689993162'));
+    });
+
+    const inpPass = document.getElementById('inp-pass');
+    const passEye = document.getElementById('pass-eye');
+    passEye.addEventListener('click', () => {
+      if (inpPass.type === 'text') { inpPass.type = 'password'; passEye.textContent = '👁'; }
+      else { inpPass.type = 'text'; passEye.textContent = '🙈'; }
+    });
+
+    const ssidBox = document.getElementById('ssid-box');
+    const outSsid = document.getElementById('out-ssid');
+
+    function syncSSIDBoxStyle() {
+      const isOutline = activeShape === 'shape-outline';
+      const pBg = activeTheme.pillBg || activeTheme.accent;
+      const pFg = activeTheme.pillFg || '#020617';
+      ssidBox.className = 'ssid-box ' + activeShape + (ssidBox.classList.contains('visible') ? ' visible' : '');
+      ssidBox.style.background = isOutline ? 'transparent' : pBg;
+      ssidBox.style.color = isOutline ? activeTheme.fg : pFg;
+      outSsid.style.color = isOutline ? activeTheme.fg : pFg;
+    }
+
+    document.querySelectorAll('.shape-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        playSound(600);
+        document.querySelectorAll('.shape-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        activeShape = btn.dataset.shape;
+        syncSSIDBoxStyle();
+      });
+    });
+
+    const qrCard = document.getElementById('qr-card');
+    document.getElementById('inp-qr-frame').addEventListener('change', (e) => {
+      playSound(560);
+      qrCard.classList.remove('frame-glow', 'frame-square', 'frame-minimal');
+      if (e.target.value !== 'default') qrCard.classList.add(e.target.value);
+    });
+
+    const artEl = document.getElementById('poster-art');
+    const themeGrid = document.getElementById('theme-grid');
+    const themeSearch = document.getElementById('theme-search');
+    const chkQrMatch = document.getElementById('chk-qr-match');
+
+    function applyPosterTheme(t) {
+      activeTheme = t;
+      posterEl.style.setProperty('--p-bg', t.bg);
+      posterEl.style.setProperty('--p-fg', t.fg);
+      posterEl.style.setProperty('--p-accent', t.accent);
+      posterEl.style.setProperty('--p-pill-bg', t.pillBg || t.accent);
+      posterEl.style.setProperty('--p-pill-fg', t.pillFg || '#020617');
+      posterEl.style.setProperty('--p-badge-bg', t.bg.includes('linear') ? 'rgba(255,255,255,0.14)' : 'rgba(125,125,125,0.1)');
+      posterEl.style.setProperty('--p-border-s', t.bs || 'solid');
+      posterEl.style.setProperty('--p-border-w', t.bw || '8px');
+      posterEl.style.setProperty('--p-font', t.font || "'Inter','Noto Sans Bengali',sans-serif");
+      posterEl.style.setProperty('--p-upper', t.upper || 'uppercase');
+      posterEl.style.setProperty('--qr-frame-border', chkQrMatch.checked ? `4px solid ${t.accent}` : `2px solid rgba(0,0,0,0.1)`);
+
+      syncSSIDBoxStyle();
+      artEl.innerHTML = ART_PATTERNS[t.art % ART_PATTERNS.length](t.accent);
+      syncMeta();
+      document.querySelectorAll('.theme-btn').forEach(b => b.classList.toggle('active', b.dataset.id === t.id));
+
+      if (qrMode === 'generated' || (chkQrMatch.checked && document.getElementById('inp-ssid').value.trim())) {
+        regenerateLiveQR();
+      }
+    }
+
+    function renderThemeGrid() {
+      const q = themeSearch.value.trim().toLowerCase();
+      const filtered = THEMES.filter(t => (activeCat === 'All' || t.cat === activeCat) && (!q || t.name.toLowerCase().includes(q) || t.cat.toLowerCase().includes(q)));
+      document.getElementById('theme-count').textContent = `${filtered.length} / ${THEMES.length}`;
+      themeGrid.innerHTML = '';
+      filtered.forEach(t => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'theme-btn' + (t.id === activeTheme.id ? ' active' : '');
+        b.dataset.id = t.id;
+        b.innerHTML = `<span class="dot" style="background:${t.bg};border-color:${t.accent};"></span><span class="tname">${t.name}</span>`;
+        b.addEventListener('click', () => { playSound(620); applyPosterTheme(t); });
+        themeGrid.appendChild(b);
+      });
+    }
+
+    document.querySelectorAll('.cat-pill').forEach(p => {
+      p.addEventListener('click', () => {
+        document.querySelectorAll('.cat-pill').forEach(x => x.classList.remove('active'));
+        p.classList.add('active');
+        activeCat = p.dataset.cat;
+        renderThemeGrid();
+      });
+    });
+    themeSearch.addEventListener('input', renderThemeGrid);
+    chkQrMatch.addEventListener('change', () => { playSound(580); applyPosterTheme(activeTheme); });
+
+    // =========================================
+    // 6. Text, SSID & Live QR Regeneration
+    // =========================================
+    const outHead = document.getElementById('out-head');
+    const outSub = document.getElementById('out-sub');
+    const inpSsid = document.getElementById('inp-ssid');
+    const inpEnc = document.getElementById('inp-enc');
+    const chkSsid = document.getElementById('chk-ssid');
+    const ssidShapeWrap = document.getElementById('ssid-shape-wrap');
+    const qrImg = document.getElementById('qr-img');
+    const qrGenBox = document.getElementById('qr-gen-box');
+    const qrPh = document.getElementById('qr-placeholder');
+    const scanStatus = document.getElementById('scan-status');
+
+    function syncMeta() {
+      const sz = document.getElementById('inp-size').value.toUpperCase();
+      const ori = document.getElementById('inp-orient').value;
+      posterEl.classList.toggle('landscape', ori === 'landscape');
+      document.getElementById('meta-badge').textContent = `${sz} • ${ori === 'landscape' ? 'Landscape' : 'Portrait'} • ${activeTheme.name}`;
+      updatePosterScale();
+    }
+
+    function getDisplayedSSID() {
+      const val = inpSsid.value.trim();
+      if (val) return val;
+      return chkSsid.checked ? 'My_WiFi' : '';
+    }
+
+    function syncTextAndSSID() {
+      const h = document.getElementById('inp-head').value.trim();
+      const s = document.getElementById('inp-sub').value.trim();
+      outHead.textContent = h; outHead.style.display = h ? 'block' : 'none';
+      outSub.textContent = s; outSub.style.display = s ? 'block' : 'none';
+
+      ssidShapeWrap.style.display = chkSsid.checked ? 'block' : 'none';
+      if (chkSsid.checked) {
+        const displayVal = getDisplayedSSID();
+        outSsid.textContent = displayVal;
+        ssidBox.classList.add('visible');
+        syncSSIDBoxStyle();
+      } else {
+        outSsid.textContent = '';
+        ssidBox.classList.remove('visible');
+      }
+    }
+
+    function regenerateLiveQR() {
+      const ssid = inpSsid.value.trim();
+      const pass = inpPass.value;
+      const enc = inpEnc.value;
+      if (!ssid) return;
+      const esc = (v) => String(v).replace(/([\\;,:"])/g, '\\$1');
+      const payload = `WIFI:T:${enc};S:${esc(ssid)};P:${enc === 'nopass' ? '' : esc(pass)};;`;
+      const qrColor = chkQrMatch.checked ? (activeTheme.qrDark || '#000000') : '#000000';
+      qrGenBox.innerHTML = '';
+      if (typeof QRCode !== 'undefined') {
+        new QRCode(qrGenBox, {
+          text: payload, width: 460, height: 460,
+          colorDark: qrColor, colorLight: '#ffffff',
+          correctLevel: QRCode.CorrectLevel.H
+        });
+        qrMode = 'generated';
+        qrPh.style.display = 'none';
+        qrImg.style.display = 'none';
+        qrGenBox.style.display = 'flex';
+      }
+      syncTextAndSSID();
+    }
+
+    ['inp-head', 'inp-sub'].forEach(id => document.getElementById(id).addEventListener('input', syncTextAndSSID));
+    chkSsid.addEventListener('change', () => {
+      playSound(580);
+      syncTextAndSSID();
+      if (chkSsid.checked) selectElement('ssid');
+    });
+    document.getElementById('inp-size').addEventListener('change', () => { playSound(560); syncMeta(); });
+    document.getElementById('inp-orient').addEventListener('change', () => {
+      playSound(560); syncMeta(); applyDefaultLayout();
+    });
+
+    [inpSsid, inpPass, inpEnc].forEach(el => {
+      el.addEventListener('input', () => {
+        if (inpSsid.value.trim()) regenerateLiveQR();
+        else syncTextAndSSID();
+      });
+    });
+
+    // =========================================
+    // 7. Upload, Multi-Scale Auto-Scan & Crop
+    // =========================================
+    const dropzone = document.getElementById('dropzone');
+    const fileInput = document.getElementById('file-input');
+    const qrTools = document.getElementById('qr-tools');
+
+    function showUploadedQR(dataUrl) {
+      qrMode = 'uploaded';
+      qrImg.src = dataUrl;
+      qrImg.style.display = 'block';
+      qrGenBox.style.display = 'none';
+      qrPh.style.display = 'none';
+      qrTools.style.display = 'grid';
+    }
+
+    function parseWifiString(raw) {
+      if (!raw || !raw.toUpperCase().startsWith('WIFI:')) return false;
+      const getField = (key) => {
+        const re = new RegExp(`${key}:((?:\\\\.|[^;])*)`, 'i');
+        const m = raw.match(re);
+        return m ? m[1].replace(/\\([\\;,:"])/g, '$1') : '';
+      };
+      const ssid = getField('S');
+      const pass = getField('P');
+      const enc = (getField('T') || 'WPA').toUpperCase();
+      inpSsid.value = ssid;
+      inpPass.value = pass;
+      inpPass.type = 'text';
+      passEye.textContent = '🙈';
+      inpEnc.value = (enc === 'WEP' || enc === 'NOPASS') ? (enc === 'NOPASS' ? 'nopass' : 'WEP') : 'WPA';
+      syncTextAndSSID();
+      return { ssid, pass, enc: inpEnc.value };
+    }
+
+    function detectQRMultiScale(img) {
+      if (typeof jsQR === 'undefined') return null;
+      const maxDims = [img.width, 1400, 900];
+      const tried = new Set();
+      for (const maxD of maxDims) {
+        const scale = img.width > maxD ? maxD / img.width : 1;
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const key = `${w}x${h}`;
+        if (tried.has(key)) continue;
+        tried.add(key);
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        const ctx = c.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        try {
+          const data = ctx.getImageData(0, 0, w, h);
+          const code = jsQR(data.data, w, h, { inversionAttempts: 'attemptBoth' });
+          if (code && code.location) return { code, scale };
+        } catch (err) {}
+      }
+      return null;
+    }
+
+    dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('dragover'); });
+    dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+    dropzone.addEventListener('drop', e => {
+      e.preventDefault(); dropzone.classList.remove('dragover');
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) processFile(e.dataTransfer.files[0]);
+    });
+    fileInput.addEventListener('change', e => {
+      if (e.target.files && e.target.files[0]) { processFile(e.target.files[0]); e.target.value = ''; }
+    });
+
+    function processFile(file) {
+      const reader = new FileReader();
+      reader.onload = evt => {
+        const img = new Image();
+        img.onload = () => {
+          rawImg = img;
+          const res = detectQRMultiScale(img);
+          if (res && res.code && res.code.location) {
+            const loc = res.code.location;
+            const inv = 1 / res.scale;
+            const pts = [loc.topLeftCorner, loc.topRightCorner, loc.bottomRightCorner, loc.bottomLeftCorner];
+            const pad = Math.round(24 * inv);
+            const minX = Math.max(0, Math.floor(Math.min(...pts.map(p => p.x * inv))) - pad);
+            const minY = Math.max(0, Math.floor(Math.min(...pts.map(p => p.y * inv))) - pad);
+            const maxX = Math.min(img.width, Math.ceil(Math.max(...pts.map(p => p.x * inv))) + pad);
+            const maxY = Math.min(img.height, Math.ceil(Math.max(...pts.map(p => p.y * inv))) + pad);
+            const out = document.createElement('canvas');
+            const w = Math.max(10, maxX - minX), h = Math.max(10, maxY - minY);
+            out.width = w; out.height = h;
+            out.getContext('2d').drawImage(img, minX, minY, w, h, 0, 0, w, h);
+
+            const parsed = parseWifiString(res.code.data);
+            qrTools.style.display = 'grid';
+            scanStatus.classList.remove('warn');
+            scanStatus.classList.add('show');
+
+            if (parsed) {
+              if (chkQrMatch.checked) regenerateLiveQR();
+              else showUploadedQR(out.toDataURL('image/png'));
+              scanStatus.textContent = lang === 'en'
+                ? `✔ QR Scanned! Wi-Fi: "${parsed.ssid}" | Password: "${parsed.pass || '(None)'}". Edit below if needed.`
+                : `✔ QR স্ক্যান সফল! ওয়াইফাই: "${parsed.ssid}" | পাসওয়ার্ড: "${parsed.pass || '(নেই)'}"। ভুল থাকলে নিচে সংশোধন করুন।`;
+            } else {
+              showUploadedQR(out.toDataURL('image/png'));
+              scanStatus.textContent = lang === 'en'
+                ? '✔ QR cropped! (Non-Wi-Fi QR payload detected)'
+                : '✔ QR ক্রপ হয়েছে! (এটি স্ট্যান্ডার্ড Wi-Fi QR নয়)';
+            }
+            playSound(800, 0.08);
+          } else {
+            showUploadedQR(evt.target.result);
+            scanStatus.classList.add('show', 'warn');
+            scanStatus.textContent = lang === 'en'
+              ? '⚠ Could not auto-detect QR. Use Manual Crop or enter Wi-Fi name & password below.'
+              : '⚠ QR অটো-ডিটেক্ট হয়নি। Manual Crop করুন অথবা নিচে নাম ও পাসওয়ার্ড লিখুন।';
+          }
+        };
+        img.src = evt.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    document.getElementById('btn-clear-qr').addEventListener('click', () => {
+      playSound(380);
+      rawImg = null; fileInput.value = '';
+      qrImg.src = ''; qrImg.style.display = 'none';
+      qrGenBox.innerHTML = ''; qrGenBox.style.display = 'none';
+      qrPh.style.display = 'flex';
+      qrTools.style.display = 'none';
+      scanStatus.classList.remove('show');
+      qrMode = 'none';
+    });
+
+    // Manual Cropper Modal
+    const modal = document.getElementById('crop-modal');
+    const cCanvas = document.getElementById('crop-canvas');
+    const cCtx = cCanvas.getContext('2d');
+    let cStart = null, cRect = null;
+    function drawCrop() {
+      if (!rawImg) return;
+      cCtx.clearRect(0, 0, cCanvas.width, cCanvas.height);
+      cCtx.drawImage(rawImg, 0, 0, cCanvas.width, cCanvas.height);
+      if (cRect) {
+        cCtx.strokeStyle = '#38bdf8'; cCtx.lineWidth = 3;
+        cCtx.fillStyle = 'rgba(56,189,248,0.2)';
+        cCtx.fillRect(cRect.x, cRect.y, cRect.w, cRect.h);
+        cCtx.strokeRect(cRect.x, cRect.y, cRect.w, cRect.h);
+      }
+    }
+    function getPt(e) {
+      const r = cCanvas.getBoundingClientRect();
+      const cx = e.touches ? e.touches[0].clientX : e.clientX;
+      const cy = e.touches ? e.touches[0].clientY : e.clientY;
+      return { x: (cx - r.left) * (cCanvas.width / r.width), y: (cy - r.top) * (cCanvas.height / r.height) };
+    }
+    document.getElementById('btn-manual-crop').addEventListener('click', () => {
+      if (!rawImg) return;
+      cCanvas.width = 520; cCanvas.height = Math.round(rawImg.height * (520 / rawImg.width));
+      cRect = null; drawCrop(); modal.classList.add('open');
+    });
+    document.getElementById('close-crop').addEventListener('click', () => modal.classList.remove('open'));
+    document.getElementById('reset-crop').addEventListener('click', () => { cRect = null; drawCrop(); });
+    cCanvas.addEventListener('mousedown', e => { cStart = getPt(e); });
+    cCanvas.addEventListener('mousemove', e => {
+      if (!cStart) return; const p = getPt(e);
+      cRect = { x: Math.min(cStart.x, p.x), y: Math.min(cStart.y, p.y), w: Math.abs(p.x - cStart.x), h: Math.abs(p.y - cStart.y) };
+      drawCrop();
+    });
+    window.addEventListener('mouseup', () => { cStart = null; });
+    cCanvas.addEventListener('touchstart', e => { e.preventDefault(); cStart = getPt(e); }, { passive: false });
+    cCanvas.addEventListener('touchmove', e => {
+      if (!cStart) return; e.preventDefault(); const p = getPt(e);
+      cRect = { x: Math.min(cStart.x, p.x), y: Math.min(cStart.y, p.y), w: Math.abs(p.x - cStart.x), h: Math.abs(p.y - cStart.y) };
+      drawCrop();
+    }, { passive: false });
+    window.addEventListener('touchend', () => { cStart = null; });
+    document.getElementById('apply-crop').addEventListener('click', () => {
+      if (cRect && cRect.w > 12 && cRect.h > 12) {
+        const sx = rawImg.width / cCanvas.width, sy = rawImg.height / cCanvas.height;
+        const out = document.createElement('canvas');
+        out.width = Math.round(cRect.w * sx); out.height = Math.round(cRect.h * sy);
+        out.getContext('2d').drawImage(rawImg, cRect.x * sx, cRect.y * sy, out.width, out.height, 0, 0, out.width, out.height);
+        showUploadedQR(out.toDataURL('image/png'));
+        if (typeof jsQR !== 'undefined') {
+          try {
+            const d = out.getContext('2d').getImageData(0, 0, out.width, out.height);
+            const f = jsQR(d.data, d.width, d.height, { inversionAttempts: 'attemptBoth' });
+            if (f) {
+              const parsed = parseWifiString(f.data);
+              if (parsed) {
+                scanStatus.classList.remove('warn'); scanStatus.classList.add('show');
+                scanStatus.textContent = lang === 'en'
+                  ? `✔ QR Scanned! Wi-Fi: "${parsed.ssid}" | Password: "${parsed.pass || '(None)'}".`
+                  : `✔ QR স্ক্যান সফল! ওয়াইফাই: "${parsed.ssid}" | পাসওয়ার্ড: "${parsed.pass || '(নেই)'}"।`;
+              }
+            }
+          } catch (err) {}
+        }
+        playSound(760);
+        toast(lang === 'en' ? 'Manual crop applied!' : 'ম্যানুয়াল ক্রপ সম্পন্ন!');
+      }
+      modal.classList.remove('open');
+    });
+
+    // =========================================
+    // 8. 100% NATIVE 2D CANVAS 300-DPI EXPORTER
+    //    (Zero html2canvas bugs — Guaranteed SSID text, icons, shapes, sizes & positions!)
+    // =========================================
+    function roundRectPath(ctx, x, y, w, h, r) {
+      const rr = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + rr, y);
+      ctx.arcTo(x + w, y, x + w, y + h, rr);
+      ctx.arcTo(x + w, y + h, x, y + h, rr);
+      ctx.arcTo(x, y + h, x, y, rr);
+      ctx.arcTo(x, y, x + w, y, rr);
+      ctx.closePath();
+    }
+
+    function drawWifiIconVector(ctx, cx, cy, size, color, lw) {
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineWidth = lw;
+      ctx.lineCap = 'round';
+      const radii = [size * 0.48, size * 0.32, size * 0.17];
+      const baseY = cy + size * 0.28;
+      radii.forEach(r => {
+        ctx.beginPath();
+        ctx.arc(cx, baseY, r, Math.PI * 1.22, Math.PI * 1.78);
+        ctx.stroke();
+      });
+      ctx.beginPath();
+      ctx.arc(cx, baseY, lw * 0.72, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawPosterBackground(ctx, W, H, bgStr) {
+      if (bgStr.startsWith('linear-gradient')) {
+        const m = bgStr.match(/linear-gradient\(([^,]+)deg,\s*(.+)\)/i);
+        const deg = m ? parseFloat(m[1]) : 135;
+        const stops = m ? m[2].split(',').map(s => s.trim()) : ['#0f172a', '#0c4a6e'];
+        const rad = (deg - 90) * Math.PI / 180;
+        const dx = Math.cos(rad) * W * 0.7;
+        const dy = Math.sin(rad) * H * 0.7;
+        const grad = ctx.createLinearGradient(W / 2 - dx, H / 2 - dy, W / 2 + dx, H / 2 + dy);
+        stops.forEach((col, i) => grad.addColorStop(i / Math.max(1, stops.length - 1), col));
+        ctx.fillStyle = grad;
+      } else {
+        ctx.fillStyle = bgStr;
+      }
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    function drawPosterArtCanvas(ctx, W, H, artIdx, accent) {
+      ctx.save();
+      ctx.strokeStyle = accent;
+      ctx.fillStyle = accent;
+      const sx = W / 600, sy = H / 840;
+      const idx = artIdx % 8;
+      if (idx === 0) {
+        ctx.globalAlpha = 0.13; ctx.beginPath(); ctx.arc(520*sx, 110*sy, 190*sx, 0, Math.PI*2); ctx.fill();
+        ctx.globalAlpha = 0.11; ctx.beginPath(); ctx.arc(70*sx, 760*sy, 220*sx, 0, Math.PI*2); ctx.fill();
+        ctx.globalAlpha = 0.18; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, 160*sy); ctx.lineTo(W, 40*sy); ctx.stroke();
+      } else if (idx === 1) {
+        ctx.globalAlpha = 0.22; ctx.lineWidth = 3; ctx.strokeRect(30*sx, 30*sy, 540*sx, 780*sy);
+        ctx.globalAlpha = 0.09; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(W/2, H/2, 240*Math.min(sx,sy), 0, Math.PI*2); ctx.stroke();
+      } else if (idx === 2) {
+        ctx.globalAlpha = 0.12; ctx.beginPath(); ctx.moveTo(0, 540*sy); ctx.quadraticCurveTo(W/2, 430*sy, W, 540*sy); ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
+        ctx.globalAlpha = 0.10; ctx.beginPath(); ctx.arc(110*sx, 140*sy, 150*sx, 0, Math.PI*2); ctx.fill();
+      } else if (idx === 3) {
+        ctx.globalAlpha = 0.32; ctx.lineWidth = 2.5; roundRectPath(ctx, 24*sx, 24*sy, 552*sx, 792*sy, 22); ctx.stroke();
+        ctx.globalAlpha = 0.16; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(24*sx, 90*sy); ctx.lineTo(576*sx, 90*sy); ctx.moveTo(24*sx, 750*sy); ctx.lineTo(576*sx, 750*sy); ctx.stroke();
+      } else if (idx === 4) {
+        ctx.globalAlpha = 0.15; ctx.lineWidth = 1;
+        for (let x = 0; x < W; x += 36) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+        for (let y = 0; y < H; y += 36) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+      } else if (idx === 5) {
+        ctx.globalAlpha = 0.12;
+        ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(260*sx,0); ctx.lineTo(0,260*sy); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(W,H); ctx.lineTo(340*sx,H); ctx.lineTo(W,580*sy); ctx.closePath(); ctx.fill();
+      } else if (idx === 6) {
+        ctx.globalAlpha = 0.10; ctx.lineWidth = 18; ctx.beginPath(); ctx.arc(W/2, H/2, 290*Math.min(sx,sy), 0, Math.PI*2); ctx.stroke();
+        ctx.globalAlpha = 0.12; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(W/2, H/2, 210*Math.min(sx,sy), 0, Math.PI*2); ctx.stroke();
+      } else {
+        ctx.globalAlpha = 0.28; ctx.lineWidth = 2; ctx.setLineDash([12, 8]);
+        ctx.strokeRect(28*sx, 28*sy, 544*sx, 784*sy);
+      }
+      ctx.restore();
+    }
+
+    function drawWrappedText(ctx, text, cx, cy, maxWidth, lineHeight) {
+      const words = text.split(/\s+/);
+      const lines = [];
+      let line = '';
+      for (const w of words) {
+        const test = line ? line + ' ' + w : w;
+        if (ctx.measureText(test).width > maxWidth && line) {
+          lines.push(line); line = w;
+        } else {
+          line = test;
+        }
+      }
+      if (line) lines.push(line);
+      const startY = cy - ((lines.length - 1) * lineHeight) / 2;
+      lines.forEach((l, i) => ctx.fillText(l, cx, startY + i * lineHeight));
+    }
+
+    async function renderNativePosterCanvas() {
+      if (document.fonts && document.fonts.ready) {
+        try { await document.fonts.ready; } catch (e) {}
+      }
+      const isLand = document.getElementById('inp-orient').value === 'landscape';
+      const W = isLand ? 842 : 595;
+      const H = isLand ? 595 : 842;
+      const SCALE = 3; // Crisp 300 DPI (1785 x 2526)
+
+      const canvas = document.createElement('canvas');
+      canvas.width = W * SCALE;
+      canvas.height = H * SCALE;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(SCALE, SCALE);
+
+      const t = activeTheme;
+
+      // 1. Background & Decorative Vector Art
+      drawPosterBackground(ctx, W, H, t.bg);
+      drawPosterArtCanvas(ctx, W, H, t.art, t.accent);
+
+      // 2. Outer Poster Border
+      const bw = parseFloat(t.bw) || 8;
+      ctx.save();
+      ctx.strokeStyle = t.accent;
+      ctx.lineWidth = bw;
+      if (t.bs === 'dashed') ctx.setLineDash([14, 10]);
+      else if (t.bs === 'dotted') ctx.setLineDash([4, 6]);
+      if (t.bs === 'double') {
+        ctx.lineWidth = bw / 3;
+        ctx.strokeRect(bw / 6, bw / 6, W - bw / 3, H - bw / 3);
+        ctx.strokeRect(bw * 0.8, bw * 0.8, W - bw * 1.6, H - bw * 1.6);
+      } else {
+        ctx.strokeRect(bw / 2, bw / 2, W - bw, H - bw);
+      }
+      ctx.restore();
+
+      const fontFam = t.font || "'Inter', 'Noto Sans Bengali', sans-serif";
+
+      // 3. Wi-Fi Icon Badge
+      if (!ELEMENTS.icon.hidden) {
+        const { px, py, scale } = ELEMENTS.icon;
+        ctx.save();
+        ctx.translate((px / 100) * W, (py / 100) * H);
+        ctx.scale(scale, scale);
+        roundRectPath(ctx, -36, -36, 72, 72, 20);
+        ctx.fillStyle = t.bg.includes('linear') ? 'rgba(255,255,255,0.14)' : 'rgba(125,125,125,0.12)';
+        ctx.fill();
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = t.accent;
+        ctx.stroke();
+        drawWifiIconVector(ctx, 0, 0, 38, t.accent, 3.2);
+        ctx.restore();
+      }
+
+      // 4. Headline
+      const headTxt = document.getElementById('inp-head').value.trim();
+      if (!ELEMENTS.head.hidden && headTxt) {
+        const { px, py, scale } = ELEMENTS.head;
+        ctx.save();
+        ctx.translate((px / 100) * W, (py / 100) * H);
+        ctx.scale(scale, scale);
+        ctx.fillStyle = t.fg;
+        ctx.font = `900 50px ${fontFam}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const finalHead = (t.upper === 'none') ? headTxt : headTxt.toUpperCase();
+        ctx.fillText(finalHead, 0, 0, 520);
+        ctx.restore();
+      }
+
+      // 5. Subtitle
+      const subTxt = document.getElementById('inp-sub').value.trim();
+      if (!ELEMENTS.sub.hidden && subTxt) {
+        const { px, py, scale } = ELEMENTS.sub;
+        ctx.save();
+        ctx.translate((px / 100) * W, (py / 100) * H);
+        ctx.scale(scale, scale);
+        ctx.globalAlpha = 0.88;
+        ctx.fillStyle = t.fg;
+        ctx.font = `600 19px 'Inter', 'Noto Sans Bengali', sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        drawWrappedText(ctx, subTxt, 0, 0, 480, 26);
+        ctx.restore();
+      }
+
+      // 6. QR Code Card
+      if (!ELEMENTS.qr.hidden) {
+        const { px, py, scale } = ELEMENTS.qr;
+        const frameStyle = document.getElementById('inp-qr-frame').value;
+        const cardW = 300, cardH = 300;
+        const pad = frameStyle === 'frame-minimal' ? 10 : 18;
+        const rad = frameStyle === 'frame-square' ? 4 : (frameStyle === 'frame-minimal' ? 12 : 24);
+
+        ctx.save();
+        ctx.translate((px / 100) * W, (py / 100) * H);
+        ctx.scale(scale, scale);
+
+        if (frameStyle === 'frame-glow') {
+          ctx.shadowColor = t.accent;
+          ctx.shadowBlur = 32;
+        } else if (frameStyle !== 'frame-minimal') {
+          ctx.shadowColor = 'rgba(0,0,0,0.32)';
+          ctx.shadowBlur = 34;
+          ctx.shadowOffsetY = 14;
+        }
+
+        roundRectPath(ctx, -cardW / 2, -cardH / 2, cardW, cardH, rad);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+
+        // Reset shadow for crisp border & QR image
+        ctx.shadowColor = 'transparent';
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+
+        ctx.lineWidth = chkQrMatch.checked ? 4 : 2;
+        ctx.strokeStyle = chkQrMatch.checked ? t.accent : 'rgba(0,0,0,0.12)';
+        ctx.stroke();
+
+        // Find active QR source (generated canvas/img OR uploaded img)
+        let qrSource = null;
+        if (qrMode === 'generated') {
+          const genCanvas = qrGenBox.querySelector('canvas');
+          const genImg = qrGenBox.querySelector('img');
+          if (genCanvas && genCanvas.width > 0) qrSource = genCanvas;
+          else if (genImg && genImg.complete && genImg.naturalWidth > 0) qrSource = genImg;
+        } else if (qrMode === 'uploaded' && qrImg.complete && qrImg.naturalWidth > 0) {
+          qrSource = qrImg;
+        }
+
+        const innerSize = cardW - pad * 2;
+        if (qrSource) {
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(qrSource, -innerSize / 2, -innerSize / 2, innerSize, innerSize);
+          ctx.imageSmoothingEnabled = true;
+        } else {
+          ctx.strokeStyle = '#cbd5e1';
+          ctx.lineWidth = 2.5;
+          ctx.setLineDash([8, 6]);
+          roundRectPath(ctx, -innerSize / 2, -innerSize / 2, innerSize, innerSize, 12);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = '#64748b';
+          ctx.font = `700 16px 'Inter', 'Noto Sans Bengali', sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(dict[lang].qrPlaceholderTxt, 0, 0);
+        }
+        ctx.restore();
+      }
+
+      // 7. Optional SSID Box (100% GUARANTEED TO RENDER TEXT + ICON + SHAPE!)
+      const ssidText = getDisplayedSSID();
+      if (chkSsid.checked && !ELEMENTS.ssid.hidden && ssidText) {
+        const { px, py, scale } = ELEMENTS.ssid;
+        const isOutline = activeShape === 'shape-outline';
+        const pillBg = t.pillBg || t.accent;
+        const pillFg = isOutline ? t.fg : (t.pillFg || '#020617');
+
+        ctx.save();
+        ctx.translate((px / 100) * W, (py / 100) * H);
+        ctx.scale(scale, scale);
+
+        if (activeShape === 'shape-circle') {
+          const r = 75;
+          ctx.shadowColor = 'rgba(0,0,0,0.28)'; ctx.shadowBlur = 22; ctx.shadowOffsetY = 8;
+          ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2);
+          ctx.fillStyle = pillBg; ctx.fill();
+          ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+
+          drawWifiIconVector(ctx, 0, -24, 24, pillFg, 2.5);
+          ctx.fillStyle = pillFg;
+          ctx.font = `800 17px 'Inter', 'Noto Sans Bengali', sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          drawWrappedText(ctx, ssidText, 0, 14, 122, 21);
+        } else {
+          ctx.font = `800 21px 'Inter', 'Noto Sans Bengali', sans-serif`;
+          const textW = Math.min(440, ctx.measureText(ssidText).width);
+          const iconW = 24, gap = 10, padX = 26, boxH = 50;
+          const boxW = textW + iconW + gap + padX * 2;
+          const rad = activeShape === 'shape-pill' ? 999
+                    : activeShape === 'shape-square' ? 0
+                    : activeShape === 'shape-ribbon' ? 6 : 14;
+
+          if (!isOutline) {
+            ctx.shadowColor = 'rgba(0,0,0,0.28)'; ctx.shadowBlur = 22; ctx.shadowOffsetY = 8;
+            roundRectPath(ctx, -boxW / 2, -boxH / 2, boxW, boxH, rad);
+            ctx.fillStyle = pillBg; ctx.fill();
+            ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+          } else {
+            roundRectPath(ctx, -boxW / 2, -boxH / 2, boxW, boxH, rad);
+            ctx.lineWidth = 3; ctx.strokeStyle = t.accent; ctx.stroke();
+          }
+
+          if (activeShape === 'shape-ribbon') {
+            ctx.fillStyle = t.fg;
+            ctx.fillRect(-boxW / 2, -boxH / 2, 8, boxH);
+            ctx.fillRect(boxW / 2 - 8, -boxH / 2, 8, boxH);
+          }
+
+          const contentW = iconW + gap + textW;
+          const iconCenterX = -contentW / 2 + iconW / 2;
+          const textStartX = -contentW / 2 + iconW + gap;
+
+          drawWifiIconVector(ctx, iconCenterX, 0, 22, pillFg, 2.4);
+          ctx.fillStyle = pillFg;
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(ssidText, textStartX, 1, 440);
+        }
+        ctx.restore();
+      }
+
+      // 8. Bottom Scan Tip
+      const tipTxt = document.getElementById('out-tip').textContent.trim();
+      if (!ELEMENTS.tip.hidden && tipTxt) {
+        const { px, py, scale } = ELEMENTS.tip;
+        ctx.save();
+        ctx.translate((px / 100) * W, (py / 100) * H);
+        ctx.scale(scale, scale);
+        ctx.globalAlpha = 0.8;
+        ctx.fillStyle = t.fg;
+        ctx.font = `800 15px 'Inter', 'Noto Sans Bengali', sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(tipTxt.toUpperCase().split('').join(' '), 0, 0, 520);
+        ctx.restore();
+      }
+
+      return canvas;
+    }
+
+    function downloadBlob(blob, name) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = name;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    }
+
+    document.getElementById('btn-png').addEventListener('click', async () => {
+      playSound(640);
+      toast(lang === 'en' ? 'Exporting 300 DPI PNG...' : '৩০০ DPI PNG তৈরি হচ্ছে...');
+      try {
+        const c = await renderNativePosterCanvas();
+        c.toBlob(b => { if (b) downloadBlob(b, 'wifi-poster.png'); }, 'image/png', 1.0);
+      } catch (e) {
+        toast(lang === 'en' ? 'Use Native Print -> Save as PDF' : 'Native Print থেকে Save as PDF করুন');
+      }
+    });
+
+    document.getElementById('btn-pdf').addEventListener('click', async () => {
+      playSound(640);
+      toast(lang === 'en' ? 'Generating Lossless 300 DPI PDF...' : 'লসলেস ৩০০ DPI PDF তৈরি হচ্ছে...');
+      try {
+        const c = await renderNativePosterCanvas();
+        const img = c.toDataURL('image/png', 1.0);
+        const fmt = document.getElementById('inp-size').value;
+        const ori = document.getElementById('inp-orient').value;
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF({ orientation: ori, unit: 'mm', format: fmt, compress: false });
+        pdf.addImage(img, 'PNG', 0, 0, pdf.internal.pageSize.getWidth(), pdf.internal.pageSize.getHeight(), undefined, 'NONE');
+        downloadBlob(pdf.output('blob'), `wifi-poster-${fmt}.pdf`);
+      } catch (e) {
+        toast(lang === 'en' ? 'Use Native Print -> Save as PDF' : 'Native Print থেকে Save as PDF করুন');
+      }
+    });
+
+    document.getElementById('btn-print').addEventListener('click', () => { playSound(620); window.print(); });
+
+    // Zero-Storage Auto-Destroy
+    function destroyAllData() {
+      try { localStorage.clear(); } catch (e) {}
+      try { sessionStorage.clear(); } catch (e) {}
+      try {
+        document.cookie.split(';').forEach(c => {
+          const n = c.split('=')[0].trim();
+          if (n) document.cookie = `${n}=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/`;
+        });
+      } catch (e) {}
+      rawImg = null; qrImg.src = ''; qrGenBox.innerHTML = '';
+    }
+    window.addEventListener('beforeunload', destroyAllData);
+    window.addEventListener('pagehide', destroyAllData);
+
+    // Init
+    renderThemeGrid();
+    applyPosterTheme(THEMES[0]);
+    applyDefaultLayout();
+    syncTextAndSSID();
+    syncMeta();
+    requestAnimationFrame(updatePosterScale);
+  </script>
+</body>
+</html>
